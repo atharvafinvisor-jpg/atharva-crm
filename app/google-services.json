@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "1023148120713",
+    "project_id": "atharva-crm",
+    "storage_bucket": "atharva-crm.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1023148120713:android:b19552dca4d41df0334458",
+        "android_client_info": {
+          "package_name": "com.atharvafinvisor.crm"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCJ6aAS-rNBEBx-MPPlpTEdRoYz7gAdHd8"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
