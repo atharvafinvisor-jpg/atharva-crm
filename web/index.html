@@ -8,6 +8,7 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="config.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js" defer></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Noto+Sans+Devanagari:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
@@ -291,6 +292,7 @@ function autoForm(){
 function normMob(s){const d=String(s||'').replace(/\D/g,'');return d.length>10?d.slice(-10):d}
 function importForm(){
   modal(`<h2>डेटा इम्पोर्ट</h2><p class="mut">Excel/Google Sheet से <b>हेडिंग वाली लाइन समेत</b> डेटा कॉपी करके यहाँ पेस्ट करें — Mobile, First Name, Last Name, Sourcing Branch/City, Product, Amount जैसी हेडिंग अपने-आप पहचानी जाती हैं (सिर्फ़ मोबाइल ज़रूरी है)। एक जैसे मोबाइल नंबर दोबारा नहीं जुड़ेंगे। एक बार में 2,000 तक लीड्स डालें।</p>
+   <label class="f">Excel / CSV फ़ाइल चुनें (या नीचे पेस्ट करें)<input type="file" id="ifile" accept=".xlsx,.xls,.csv,.tsv,.txt"></label>
    <textarea id="ita" style="min-height:180px" placeholder="Rahul Verma	9826012345	Indore	PL	500000	Facebook"></textarea>
    <div class="f2" style="margin-top:10px"><label class="f">डिफ़ॉल्ट प्रोडक्ट<select id="ip">${opts(PRODUCTS,'','फ़ाइल से')}</select></label><label class="f">सोर्स / डेटा का नाम<input id="is" placeholder="जैसे: Dec Campaign Data"></label>
    <label class="f">अलॉटमेंट<select id="iall"><option value="">बाद में अलॉट करूँगा</option><option value="rr">टेलीकॉलर्स में बराबर बाँटें</option>${S.team.filter(m=>m.active!==false).map(m=>`<option value="${esc(m.id)}">सब ${esc(m.name)} को</option>`).join('')}</select></label></div>
@@ -318,6 +320,11 @@ function importForm(){
     const rest=c.filter((_,i)=>i!==mi);const name=mi===0?'':c[0];const r2=mi===0?rest:rest.slice(1);
     out.push({name,mobile:mob,city:r2[0]||'',product:prodOf(r2[1]),amount:+String(r2[2]||'').replace(/[^\d.]/g,'')||'',source:$('#is').value||r2[3]||''})}
    return{out,dup,bad,map}};
+  $('#ifile').onchange=async e=>{const f=e.target.files[0];if(!f)return;$('#ipv').textContent='फ़ाइल पढ़ी जा रही है…';
+   try{let txt;if(/\.xlsx?$/i.test(f.name)){if(!window.XLSX)throw new Error('Excel पढ़ने वाली लाइब्रेरी लोड नहीं हुई — इंटरनेट जाँचें');
+     const wb=XLSX.read(await f.arrayBuffer(),{type:'array'});const ws=wb.Sheets[wb.SheetNames.includes('Leads')?'Leads':wb.SheetNames[0]];
+     txt=XLSX.utils.sheet_to_csv(ws,{FS:'\t',blankrows:false})}else txt=await f.text();
+     $('#ita').value=txt;$('#ita').oninput()}catch(x){$('#ipv').textContent='फ़ाइल नहीं पढ़ी गई: '+(x.message||x)}};
   $('#ita').oninput=()=>{const p=parse();$('#ipv').textContent=(p.map?'हेडिंग पहचानी गई ✓ · ':'')+p.out.length+' नई लीड्स · '+p.dup+' डुप्लीकेट छोड़ी · '+p.bad+' लाइन में मोबाइल नहीं मिला'+(p.out[0]?' · पहली: '+[p.out[0].name,p.out[0].mobile,p.out[0].city].filter(Boolean).join(', '):'')};
   $('#igo').onclick=async()=>{const{out}=parse();if(!out.length)return toast('कोई नई लीड नहीं मिली');
    const al=$('#iall').value,cs=S.team.filter(m=>m.active!==false&&m.role==='Telecaller');const pool=cs.length?cs:S.team.filter(m=>m.active!==false);
