@@ -15,11 +15,11 @@ data class Disp(
 
 object C {
     val STAGES = listOf(
-        "New" to "नई", "Contacted" to "कॉन्टैक्टेड", "Interested" to "इंटरेस्टेड",
-        "Follow-up" to "फॉलो-अप", "Docs Pending" to "डॉक्यूमेंट बाकी", "Login" to "लॉगिन",
-        "Approved" to "अप्रूव्ड", "Disbursed" to "डिसबर्स्ड", "Rejected" to "रिजेक्ट",
-        "Not Interested" to "इंटरेस्ट नहीं", "Not Eligible" to "एलिजिबल नहीं",
-        "Dead" to "डेड / गलत नंबर"
+        "New" to "New", "Contacted" to "Contacted", "Interested" to "Interested",
+        "Follow-up" to "Follow-up", "Docs Pending" to "Documents pending", "Login" to "Login",
+        "Approved" to "Approved", "Disbursed" to "Disbursed", "Rejected" to "Rejected",
+        "Not Interested" to "Not interested", "Not Eligible" to "Not eligible",
+        "Dead" to "Dead / wrong number"
     )
     val CLOSED = setOf("Disbursed", "Rejected", "Not Interested", "Not Eligible", "Dead")
     val ADVANCED = setOf("Login", "Approved", "Disbursed")
@@ -28,18 +28,18 @@ object C {
 
     // Same keys as the web CRM so both read the same data.
     val DISPS = listOf(
-        Disp("Interested", "इंटरेस्टेड", true, "Interested", true),
-        Disp("Call Back", "कॉल बैक / फॉलो-अप", true, "Follow-up", true),
-        Disp("Docs Pending", "डॉक्यूमेंट बाकी", true, "Docs Pending", true),
-        Disp("Not Interested", "इंटरेस्ट नहीं", true, "Not Interested", false),
-        Disp("Not Eligible", "एलिजिबल नहीं", true, "Not Eligible", false),
-        Disp("Already Taken", "लोन ले चुका", true, "Not Interested", false),
-        Disp("DND", "DND / कॉल मत करो", true, "Dead", false),
-        Disp("Ringing", "रिंग - नहीं उठाया", false, "", true),
-        Disp("Busy", "बिज़ी / कट किया", false, "", true),
-        Disp("Switched Off", "स्विच ऑफ", false, "", true),
-        Disp("Not Reachable", "नॉट रीचेबल", false, "", true),
-        Disp("Wrong Number", "गलत नंबर", false, "Dead", false)
+        Disp("Interested", "Interested", true, "Interested", true),
+        Disp("Call Back", "Call back / follow-up", true, "Follow-up", true),
+        Disp("Docs Pending", "Documents pending", true, "Docs Pending", true),
+        Disp("Not Interested", "Not interested", true, "Not Interested", false),
+        Disp("Not Eligible", "Not eligible", true, "Not Eligible", false),
+        Disp("Already Taken", "Already took loan", true, "Not Interested", false),
+        Disp("DND", "DND / do not call", true, "Dead", false),
+        Disp("Ringing", "Ringing - not picked", false, "", true),
+        Disp("Busy", "Busy / cut the call", false, "", true),
+        Disp("Switched Off", "Switched off", false, "", true),
+        Disp("Not Reachable", "Not reachable", false, "", true),
+        Disp("Wrong Number", "Wrong number", false, "Dead", false)
     )
 
     fun disp(key: String?): Disp? = DISPS.firstOrNull { it.key == key }

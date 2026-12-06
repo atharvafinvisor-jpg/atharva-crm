@@ -99,14 +99,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 if (approved && regs.size == 1) listenWork(u)
             } else {
                 profileLoaded = true
-                message = "प्रोफ़ाइल लोड नहीं हुई: " + e.localizedMessage
+                message = "Profile did not load: " + e.localizedMessage
             }
         }
     }
 
     private fun listenWork(u: String) {
         regs += db.collection("leads").whereEqualTo("assignedTo", u).addSnapshotListener { s, e ->
-            if (e != null) { message = "लीड्स लोड नहीं हुईं: " + e.localizedMessage; return@addSnapshotListener }
+            if (e != null) { message = "Leads did not load: " + e.localizedMessage; return@addSnapshotListener }
             leads = s?.documents?.map { Lead(it.id, it.data ?: emptyMap()) } ?: emptyList()
             leadsLoaded = true
         }
@@ -118,16 +118,16 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun login(em: String, pass: String) = viewModelScope.launch {
-        if (em.isBlank() || pass.isBlank()) { message = "ईमेल और पासवर्ड डालें"; return@launch }
+        if (em.isBlank() || pass.isBlank()) { message = "Enter email and password"; return@launch }
         busy = true
         try { auth.signInWithEmailAndPassword(em.trim(), pass).await() }
-        catch (e: Exception) { message = "लॉगिन नहीं हुआ: " + e.localizedMessage }
+        catch (e: Exception) { message = "Login failed: " + e.localizedMessage }
         busy = false
     }
 
     fun register(nm: String, mobile: String, em: String, pass: String) = viewModelScope.launch {
         if (nm.isBlank() || em.isBlank() || pass.length < 6) {
-            message = "नाम, ईमेल और कम से कम 6 अक्षर का पासवर्ड डालें"; return@launch
+            message = "Enter name, email and a password of at least 6 characters"; return@launch
         }
         busy = true
         try {
@@ -142,7 +142,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             ).await()
             try { res.user?.sendEmailVerification()?.await() } catch (_: Exception) { }
         } catch (e: Exception) {
-            message = "रजिस्टर नहीं हुआ: " + e.localizedMessage
+            message = "Registration failed: " + e.localizedMessage
         }
         busy = false
     }
@@ -204,10 +204,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             }
             CallHelper.clearPending(ctx)
             val note = when {
-                info == null -> "कॉल लॉग में यह कॉल नहीं मिली — नतीजा खुद चुनें"
-                !talked -> "कॉल कनेक्ट नहीं हुई"
-                rec == null -> "कॉल ${fmtDur(info!!.durationSec)} चली · रिकॉर्डिंग फ़ाइल नहीं मिली"
-                else -> "कॉल ${fmtDur(info!!.durationSec)} चली · रिकॉर्डिंग मिली ✓"
+                info == null -> "Call not found in the call log — choose the outcome yourself"
+                !talked -> "Call did not connect"
+                rec == null -> "Call lasted ${fmtDur(info!!.durationSec)} · recording file not found"
+                else -> "Call lasted ${fmtDur(info!!.durationSec)} · recording found ✓"
             }
             openLeadId = p.leadId
             outcome = Outcome(
@@ -220,7 +220,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun saveCall(lead: Lead, f: CallForm, onDone: () -> Unit) = viewModelScope.launch {
         val u = uid ?: return@launch
-        val d = C.disp(f.disp) ?: run { message = "कॉल का नतीजा चुनें"; return@launch }
+        val d = C.disp(f.disp) ?: run { message = "Choose the call outcome"; return@launch }
         busy = true
         try {
             val at = System.currentTimeMillis()
@@ -235,7 +235,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     ref.putFile(Uri.parse(o.recordingUri)).await()
                     rec = mapOf("url" to ref.downloadUrl.await().toString(), "name" to (o.recordingName ?: ""))
                 } catch (e: Exception) {
-                    message = "रिकॉर्डिंग अपलोड नहीं हुई (Firebase Storage चालू है?) — कॉल बिना रिकॉर्डिंग सेव हुई"
+                    message = "Recording upload failed (is Firebase Storage enabled?) — call saved without recording"
                 }
             }
 
@@ -274,11 +274,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             db.collection("leads").document(lead.id).update(upd).await()
 
             outcome = null
-            message = "कॉल सेव हुई ✓"
+            message = "Call saved ✓"
             onDone()
             if (autoDial) nextCall = nextInQueue(lead.id)
         } catch (e: Exception) {
-            message = "सेव नहीं हुआ: " + e.localizedMessage
+            message = "Not saved: " + e.localizedMessage
         }
         busy = false
     }

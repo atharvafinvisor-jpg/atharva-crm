@@ -102,12 +102,12 @@ fun AppRoot(vm: AppViewModel) {
         Box(Modifier.padding(pad).fillMaxSize()) {
             when {
                 vm.uid == null -> AuthScreen(vm)
-                !vm.profileLoaded -> Loading("प्रोफ़ाइल लोड हो रही है…")
+                !vm.profileLoaded -> Loading("Loading profile…")
                 !vm.approved -> PendingScreen(vm)
                 vm.openLeadId != null && vm.lead(vm.openLeadId) != null -> LeadScreen(vm, vm.lead(vm.openLeadId)!!)
                 else -> HomeScreen(vm)
             }
-            if (vm.checkingCall) Loading("कॉल की जानकारी ली जा रही है…", overlay = true)
+            if (vm.checkingCall) Loading("Checking the call details…", overlay = true)
             vm.nextCall?.let { AutoDialDialog(vm, it) }
         }
     }
@@ -141,29 +141,29 @@ private fun AuthScreen(vm: AppViewModel) {
     ) {
         Spacer(Modifier.height(24.dp))
         Text("Atharva Finvisor", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = Ink)
-        Text(if (register) "नया अकाउंट बनाएँ" else "टेलीकॉलिंग CRM में लॉगिन करें", color = Muted)
+        Text(if (register) "Create a new account" else "Log in to the telecalling CRM", color = Muted)
         if (register) {
-            OutlinedTextField(name, { name = it }, label = { Text("पूरा नाम") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+            OutlinedTextField(name, { name = it }, label = { Text("Full name") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
             OutlinedTextField(
-                mobile, { mobile = it }, label = { Text("मोबाइल") }, modifier = Modifier.fillMaxWidth(), singleLine = true,
+                mobile, { mobile = it }, label = { Text("Mobile") }, modifier = Modifier.fillMaxWidth(), singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone)
             )
         }
         OutlinedTextField(
-            email, { email = it }, label = { Text("ईमेल") }, modifier = Modifier.fillMaxWidth(), singleLine = true,
+            email, { email = it }, label = { Text("Email") }, modifier = Modifier.fillMaxWidth(), singleLine = true,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email)
         )
         OutlinedTextField(
-            pass, { pass = it }, label = { Text("पासवर्ड") }, modifier = Modifier.fillMaxWidth(), singleLine = true,
+            pass, { pass = it }, label = { Text("Password") }, modifier = Modifier.fillMaxWidth(), singleLine = true,
             visualTransformation = PasswordVisualTransformation(),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password)
         )
         Button(
             onClick = { if (register) vm.register(name, mobile, email, pass) else vm.login(email, pass) },
             enabled = !vm.busy, modifier = Modifier.fillMaxWidth().height(52.dp)
-        ) { Text(if (vm.busy) "रुकिए…" else if (register) "रजिस्टर करें" else "लॉगिन") }
+        ) { Text(if (vm.busy) "Please wait…" else if (register) "Register" else "Login") }
         TextButton(onClick = { register = !register }, modifier = Modifier.fillMaxWidth()) {
-            Text(if (register) "पहले से अकाउंट है? लॉगिन करें" else "नए टेलीकॉलर? रजिस्टर करें", color = Ink)
+            Text(if (register) "Already have an account? Log in" else "New user? Register", color = Ink)
         }
     }
 }
@@ -174,15 +174,15 @@ private fun PendingScreen(vm: AppViewModel) {
         Modifier.fillMaxSize().padding(24.dp),
         verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Text("नमस्ते ${vm.name}", fontSize = 22.sp, fontWeight = FontWeight.Bold)
+        Text("Hello ${vm.name}", fontSize = 22.sp, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(8.dp))
         Text(
-            if (vm.profile?.get("active") == false) "आपका अकाउंट बंद कर दिया गया है। Admin से बात करें।"
-            else "आपका अकाउंट Admin की मंज़ूरी का इंतज़ार कर रहा है। मंज़ूरी मिलते ही लीड्स यहाँ दिखेंगी।",
+            if (vm.profile?.get("active") == false) "Your account has been deactivated. Please contact the Admin."
+            else "Your account is waiting for Admin approval. Your leads will appear here once approved.",
             color = Muted
         )
         Spacer(Modifier.height(16.dp))
-        OutlinedButton(onClick = { vm.logout() }) { Text("लॉगआउट") }
+        OutlinedButton(onClick = { vm.logout() }) { Text("Log out") }
     }
 }
 
@@ -191,7 +191,7 @@ private fun PendingScreen(vm: AppViewModel) {
 private fun HomeScreen(vm: AppViewModel) {
     val ctx = LocalContext.current
     val perms = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { res ->
-        if (res.values.any { !it }) vm.message = "कॉल, कॉल लॉग और रिकॉर्डिंग की अनुमति दें — तभी सब अपने-आप दर्ज होगा"
+        if (res.values.any { !it }) vm.message = "Allow call, call log and recording access so everything is recorded automatically"
     }
     LaunchedEffect(Unit) {
         val missing = CallHelper.neededPermissions().filter { !CallHelper.has(ctx, it) }
@@ -199,8 +199,8 @@ private fun HomeScreen(vm: AppViewModel) {
     }
     var tab by rememberSaveable { mutableStateOf(0) }
     val lists = listOf(
-        "आज/ओवरड्यू" to vm.dueFollowUps(), "नई" to vm.fresh(),
-        "आगे के" to vm.upcoming(), "सभी" to vm.all()
+        "Today/overdue" to vm.dueFollowUps(), "New" to vm.fresh(),
+        "Upcoming" to vm.upcoming(), "All" to vm.all()
     )
     Column(Modifier.fillMaxSize()) {
         TopAppBar(
@@ -216,7 +216,7 @@ private fun HomeScreen(vm: AppViewModel) {
                         ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(BuildConfig.WEB_URL)))
                     }) { Text("Admin", color = Color.White) }
                 }
-                TextButton(onClick = { vm.logout() }) { Text("लॉगआउट", color = Color(0xFFB9BEC6)) }
+                TextButton(onClick = { vm.logout() }) { Text("Log out", color = Color(0xFFB9BEC6)) }
             },
             colors = TopAppBarDefaults.topAppBarColors(containerColor = Ink, titleContentColor = Color.White)
         )
@@ -227,12 +227,12 @@ private fun HomeScreen(vm: AppViewModel) {
         ) {
             Switch(checked = vm.autoDial, onCheckedChange = { vm.autoDial = it })
             Spacer(Modifier.width(8.dp))
-            Text("ऑटो-डायल", fontWeight = FontWeight.Medium)
+            Text("Auto-dial", fontWeight = FontWeight.Medium)
             Spacer(Modifier.weight(1f))
             Button(onClick = {
                 val n = vm.nextInQueue(null)
-                if (n == null) vm.message = "कॉल के लिए कोई लीड बाकी नहीं" else vm.call(ctx, n)
-            }) { Text("अगला कॉल ▶") }
+                if (n == null) vm.message = "No leads left to call" else vm.call(ctx, n)
+            }) { Text("Next call ▶") }
         }
         ScrollableTabRow(selectedTabIndex = tab, containerColor = Alu, edgePadding = 8.dp) {
             lists.forEachIndexed { i, (label, l) ->
@@ -240,10 +240,10 @@ private fun HomeScreen(vm: AppViewModel) {
             }
         }
         val list = lists[tab].second
-        if (!vm.leadsLoaded) Loading("लीड्स लोड हो रही हैं…")
+        if (!vm.leadsLoaded) Loading("Loading leads…")
         else if (list.isEmpty()) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Text("इस लिस्ट में कोई लीड नहीं", color = Muted)
+                Text("No leads in this list", color = Muted)
             }
         } else {
             LazyColumn(
@@ -265,10 +265,10 @@ private fun TodayStats(vm: AppViewModel) {
         Modifier.fillMaxWidth().padding(12.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        Stat("आज कॉल", c.size.toString(), Modifier.weight(1f))
-        Stat("कनेक्ट", conn.toString(), Modifier.weight(1f))
-        Stat("इंटरेस्टेड", intr.toString(), Modifier.weight(1f))
-        Stat("फॉलो-अप", vm.dueFollowUps().size.toString(), Modifier.weight(1f), hot = true)
+        Stat("Calls today", c.size.toString(), Modifier.weight(1f))
+        Stat("Connected", conn.toString(), Modifier.weight(1f))
+        Stat("Interested", intr.toString(), Modifier.weight(1f))
+        Stat("Follow-up", vm.dueFollowUps().size.toString(), Modifier.weight(1f), hot = true)
     }
 }
 
@@ -294,7 +294,7 @@ private fun LeadCard(l: Lead, onClick: () -> Unit) {
     ) {
         Column(Modifier.padding(14.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(l.name.ifEmpty { "नाम नहीं" }, fontWeight = FontWeight.SemiBold, fontSize = 16.sp, modifier = Modifier.weight(1f))
+                Text(l.name.ifEmpty { "No name" }, fontWeight = FontWeight.SemiBold, fontSize = 16.sp, modifier = Modifier.weight(1f))
                 Text(C.stageLabel(l.stage), fontSize = 12.sp, color = if (l.isClosed) Bad else Ink, fontWeight = FontWeight.Medium)
             }
             Text("${l.mobile} · ${l.city}${if (l.product.isNotEmpty()) " · " + l.product.substringBefore(" - ") else ""}", color = Muted, fontSize = 13.sp)
@@ -303,7 +303,7 @@ private fun LeadCard(l: Lead, onClick: () -> Unit) {
                 Row {
                     if (l.lastDisp.isNotEmpty()) Text((C.disp(l.lastDisp)?.label ?: l.lastDisp) + "  ", fontSize = 13.sp)
                     if (l.nextFU.isNotEmpty()) Text(
-                        "फॉलो-अप: ${C.shortDate(l.nextFU)} ${l.fuTime}", fontSize = 13.sp,
+                        "Follow-up: ${C.shortDate(l.nextFU)} ${l.fuTime}", fontSize = 13.sp,
                         color = if (overdue) Bad else Ink, fontWeight = if (overdue) FontWeight.Bold else FontWeight.Normal
                     )
                 }
@@ -319,7 +319,7 @@ private fun LeadScreen(vm: AppViewModel, l: Lead) {
     BackHandler { vm.openLeadId = null; vm.outcome = null }
     Column(Modifier.fillMaxSize()) {
         TopAppBar(
-            title = { Text(l.name.ifEmpty { "लीड" }, fontWeight = FontWeight.Bold) },
+            title = { Text(l.name.ifEmpty { "Lead" }, fontWeight = FontWeight.Bold) },
             navigationIcon = { TextButton(onClick = { vm.openLeadId = null; vm.outcome = null }) { Text("←", color = Color.White, fontSize = 20.sp) } },
             colors = TopAppBarDefaults.topAppBarColors(containerColor = Ink, titleContentColor = Color.White)
         )
@@ -331,7 +331,7 @@ private fun LeadScreen(vm: AppViewModel, l: Lead) {
             )
             Spacer(Modifier.height(10.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = { vm.call(ctx, l) }, modifier = Modifier.weight(1f).height(52.dp)) { Text("📞 कॉल करें", fontSize = 16.sp) }
+                Button(onClick = { vm.call(ctx, l) }, modifier = Modifier.weight(1f).height(52.dp)) { Text("📞 Call", fontSize = 16.sp) }
                 OutlinedButton(
                     onClick = { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/91${l.mobile}"))) },
                     modifier = Modifier.height(52.dp)
@@ -340,9 +340,9 @@ private fun LeadScreen(vm: AppViewModel, l: Lead) {
             Spacer(Modifier.height(14.dp))
             OutcomeForm(vm, l)
             Spacer(Modifier.height(14.dp))
-            Text("कॉल हिस्ट्री", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+            Text("Call history", fontWeight = FontWeight.Bold, fontSize = 16.sp)
             Spacer(Modifier.height(6.dp))
-            if (l.hist.isEmpty()) Text("अभी कोई कॉल दर्ज नहीं", color = Muted)
+            if (l.hist.isEmpty()) Text("No calls recorded yet", color = Muted)
             l.hist.forEach { h -> HistItem(h) }
             Spacer(Modifier.height(40.dp))
         }
@@ -363,16 +363,16 @@ private fun HistItem(h: Map<String, Any?>) {
             }
             val dur = (h["durSec"] as? Number)?.toLong() ?: 0L
             val parts = listOfNotNull(
-                if (h["conn"] == true) "कनेक्ट" else "कनेक्ट नहीं",
+                if (h["conn"] == true) "Connected" else "Not connected",
                 if (dur > 0) AppViewModel.fmtDur(dur) else null,
-                (h["fu"] as? String)?.takeIf { it.isNotEmpty() }?.let { "फॉलो-अप ${C.shortDate(it)}" }
+                (h["fu"] as? String)?.takeIf { it.isNotEmpty() }?.let { "Follow-up ${C.shortDate(it)}" }
             )
             Text(parts.joinToString(" · "), fontSize = 12.sp, color = Muted)
             (h["remark"] as? String)?.takeIf { it.isNotEmpty() }?.let { Text(it, fontSize = 14.sp) }
             val rec = h["rec"] as? Map<*, *>
             val url = rec?.get("url") as? String
             if (url != null && url.startsWith("https://")) {
-                TextButton(onClick = { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }) { Text("▶ रिकॉर्डिंग सुनें") }
+                TextButton(onClick = { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }) { Text("▶ Play recording") }
             }
         }
     }
@@ -394,16 +394,16 @@ private fun OutcomeForm(vm: AppViewModel, l: Lead) {
 
     Card(shape = RoundedCornerShape(12.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("कॉल का नतीजा", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+            Text("Call outcome", fontWeight = FontWeight.Bold, fontSize = 16.sp)
             if (o != null) Text(o.note, color = if (o.connected == true) Ok else Accent, fontWeight = FontWeight.Medium)
 
-            Text("कॉल कनेक्ट हुई?", color = Muted, fontSize = 13.sp)
+            Text("Call connected?", color = Muted, fontSize = 13.sp)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(selected = conn == true, onClick = { conn = true; if (C.disp(disp)?.connected == false) disp = "" }, label = { Text("हाँ") })
-                FilterChip(selected = conn == false, onClick = { conn = false; if (C.disp(disp)?.connected == true) disp = ""; interest = "" }, label = { Text("नहीं") })
+                FilterChip(selected = conn == true, onClick = { conn = true; if (C.disp(disp)?.connected == false) disp = "" }, label = { Text("Yes") })
+                FilterChip(selected = conn == false, onClick = { conn = false; if (C.disp(disp)?.connected == true) disp = ""; interest = "" }, label = { Text("No") })
             }
 
-            Text("नतीजा", color = Muted, fontSize = 13.sp)
+            Text("Outcome", color = Muted, fontSize = 13.sp)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 C.DISPS.filter { conn == null || it.connected == conn }.forEach { d ->
                     FilterChip(selected = disp == d.key, onClick = {
@@ -417,9 +417,9 @@ private fun OutcomeForm(vm: AppViewModel, l: Lead) {
             }
 
             if (conn != false) {
-                Text("कस्टमर इंटरेस्टेड?", color = Muted, fontSize = 13.sp)
+                Text("Customer interested?", color = Muted, fontSize = 13.sp)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf("yes" to "हाँ", "maybe" to "शायद", "no" to "नहीं").forEach { (k, lab) ->
+                    listOf("yes" to "Yes", "maybe" to "Maybe", "no" to "No").forEach { (k, lab) ->
                         FilterChip(selected = interest == k, onClick = { interest = k }, label = { Text(lab) })
                     }
                 }
@@ -430,43 +430,43 @@ private fun OutcomeForm(vm: AppViewModel, l: Lead) {
                     val c = Calendar.getInstance()
                     DatePickerDialog(ctx, { _, y, m, d -> fu = String.format(Locale.US, "%04d-%02d-%02d", y, m + 1, d) },
                         c.get(Calendar.YEAR), c.get(Calendar.MONTH), c.get(Calendar.DAY_OF_MONTH)).show()
-                }) { Text(if (fu.isEmpty()) "फॉलो-अप तारीख़" else C.shortDate(fu)) }
+                }) { Text(if (fu.isEmpty()) "Follow-up date" else C.shortDate(fu)) }
                 OutlinedButton(onClick = {
                     val c = Calendar.getInstance()
                     TimePickerDialog(ctx, { _, h, m -> ft = String.format(Locale.US, "%02d:%02d", h, m) },
                         c.get(Calendar.HOUR_OF_DAY), c.get(Calendar.MINUTE), true).show()
-                }) { Text(ft.ifEmpty { "समय" }) }
-                if (fu.isNotEmpty()) TextButton(onClick = { fu = ""; ft = "" }) { Text("हटाएँ") }
+                }) { Text(ft.ifEmpty { "Time" }) }
+                if (fu.isNotEmpty()) TextButton(onClick = { fu = ""; ft = "" }) { Text("Clear") }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                listOf("आज" to 0, "कल" to 1, "2 दिन" to 2, "1 हफ़्ता" to 7).forEach { (lab, n) ->
+                listOf("Today" to 0, "Tomorrow" to 1, "2 days" to 2, "1 week" to 7).forEach { (lab, n) ->
                     TextButton(onClick = { fu = C.addDays(n) }) { Text(lab, fontSize = 13.sp) }
                 }
             }
 
             OutlinedTextField(
-                remark, { remark = it }, label = { Text("क्या बात हुई (रिमार्क)") },
+                remark, { remark = it }, label = { Text("What was discussed (remark)") },
                 modifier = Modifier.fillMaxWidth(), minLines = 2
             )
 
             if (o?.recordingUri == null) {
                 OutlinedTextField(
-                    link, { link = it }, label = { Text("रिकॉर्डिंग लिंक (अगर फ़ाइल अपने-आप नहीं मिली)") },
+                    link, { link = it }, label = { Text("Recording link (if the file wasn't found automatically)") },
                     modifier = Modifier.fillMaxWidth(), singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri)
                 )
             } else {
-                Text("🎙 ${o?.recordingName ?: "रिकॉर्डिंग"} — सेव करते समय अपलोड होगी", fontSize = 13.sp, color = Ok)
+                Text("🎙 ${o?.recordingName ?: "recording"} — will upload when you save", fontSize = 13.sp, color = Ok)
             }
 
             Box {
                 OutlinedButton(onClick = { stageMenu = !stageMenu }) {
-                    Text("स्टेज: " + if (stage.isEmpty()) "नतीजे से अपने-आप" else C.stageLabel(stage))
+                    Text("Stage: " + if (stage.isEmpty()) "automatic from outcome" else C.stageLabel(stage))
                 }
             }
             if (stageMenu) {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    FilterChip(selected = stage.isEmpty(), onClick = { stage = ""; stageMenu = false }, label = { Text("अपने-आप") })
+                    FilterChip(selected = stage.isEmpty(), onClick = { stage = ""; stageMenu = false }, label = { Text("Automatic") })
                     C.STAGES.forEach { (k, lab) ->
                         FilterChip(selected = stage == k, onClick = { stage = k; stageMenu = false }, label = { Text(lab) })
                     }
@@ -477,16 +477,16 @@ private fun OutcomeForm(vm: AppViewModel, l: Lead) {
             Button(
                 onClick = {
                     val c = conn
-                    if (c == null) { vm.message = "कॉल कनेक्ट हुई या नहीं — चुनें"; return@Button }
-                    if (disp.isEmpty()) { vm.message = "कॉल का नतीजा चुनें"; return@Button }
-                    if (link.isNotEmpty() && !link.startsWith("https://")) { vm.message = "लिंक https:// से शुरू होना चाहिए"; return@Button }
+                    if (c == null) { vm.message = "Choose whether the call connected"; return@Button }
+                    if (disp.isEmpty()) { vm.message = "Choose the call outcome"; return@Button }
+                    if (link.isNotEmpty() && !link.startsWith("https://")) { vm.message = "Link must start with https://"; return@Button }
                     vm.saveCall(
                         l, CallForm(c, disp, interest, fu, ft, remark.trim(), o?.durationSec ?: 0L, link.trim(), stage)
                     ) { vm.openLeadId = null }
                 },
                 enabled = !vm.busy, modifier = Modifier.fillMaxWidth().height(52.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = Ink)
-            ) { Text(if (vm.busy) "सेव हो रहा है…" else "कॉल सेव करें") }
+            ) { Text(if (vm.busy) "Saving…" else "Save call") }
         }
     }
 }
@@ -501,9 +501,9 @@ private fun AutoDialDialog(vm: AppViewModel, next: Lead) {
     }
     AlertDialog(
         onDismissRequest = { vm.nextCall = null },
-        title = { Text("अगला कॉल $left सेकंड में") },
-        text = { Text("${next.name.ifEmpty { "नाम नहीं" }}\n${next.mobile} · ${next.city}") },
-        confirmButton = { Button(onClick = { vm.call(ctx, next) }) { Text("अभी कॉल करें") } },
-        dismissButton = { TextButton(onClick = { vm.nextCall = null; vm.autoDial = false }) { Text("रोकें") } }
+        title = { Text("Next call in $left seconds") },
+        text = { Text("${next.name.ifEmpty { "No name" }}\n${next.mobile} · ${next.city}") },
+        confirmButton = { Button(onClick = { vm.call(ctx, next) }) { Text("Call now") } },
+        dismissButton = { TextButton(onClick = { vm.nextCall = null; vm.autoDial = false }) { Text("Stop") } }
     )
 }
