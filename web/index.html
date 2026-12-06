@@ -43,6 +43,7 @@ textarea{min-height:80px;resize:vertical}
 <body>
 
 <style>
+body.lock .num,body.lock .big{user-select:none;-webkit-user-select:none}
 .top{background:#111214;color:#eceef1;padding:10px max(3vw,14px);display:flex;gap:14px;align-items:center;flex-wrap:wrap;position:sticky;top:0;z-index:20}
 .brand{display:flex;gap:10px;align-items:center;font-weight:700;font-size:17px}
 .brand i{width:12px;height:12px;border-radius:50%;background:var(--acc);box-shadow:0 0 0 4px #ff4f0033}
@@ -159,6 +160,7 @@ const member=id=>S.team.find(m=>m.id===id);
 const mname=id=>member(id)?.name||(id?'—':'Unassigned');
 const meM=()=>member(S.me);
 const isAdmin=()=>S.owner||(meM()?.active!==false&&['Admin','Team Leader'].includes(meM()?.role));
+const showMob=m=>isAdmin()?String(m||''):(String(m||'').slice(0,2)+'xxxxxx'+String(m||'').slice(-2));
 const approved=()=>S.owner||(meM()?.active!==false&&['Admin','Team Leader','Telecaller','Sub-DSA'].includes(meM()?.role));
 const callers=()=>S.team.filter(m=>m.active!==false&&['Telecaller','Team Leader','Sub-DSA','Admin'].includes(m.role));
 const opts=(arr,sel,blank)=>(blank!=null?`<option value="">${esc(blank)}</option>`:'')+arr.map(a=>{const[v,l]=Array.isArray(a)?a:[a,a];return`<option value="${esc(v)}"${v===sel?' selected':''}>${esc(l)}</option>`}).join('');
@@ -237,12 +239,12 @@ V.calling={shell:()=>`<div class="vh"><div><h2>My calling list</h2><div class="m
   bindRows('#ql');
  }};
 function leadTable(list,sel){
-  return`<div class="scroll"><table class="stack"><thead><tr>${sel?'<th><input type="checkbox" id="selAll" style="width:20px;min-height:20px"></th>':''}<th>Customer</th><th>Product</th><th>City</th><th class="r">Amount</th><th>Telecaller</th><th>Stage</th><th>Last call</th><th>Follow-up</th></tr></thead><tbody>${list.map(l=>{const od=l.nextFU&&l.nextFU<today()&&!CLOSED.includes(l.stage);return`<tr class="click" data-id="${esc(l.id)}">${sel?`<td><input type="checkbox" data-sel="${esc(l.id)}" ${S.sel.has(l.id)?'checked':''} style="width:20px;min-height:20px"></td>`:''}<td><b>${esc(l.name||'—')}</b><div class="mut num">${esc(l.mobile)}</div></td><td>${esc(pshort(l.product))}</td><td>${esc(l.city)}</td><td class="r num">${l.amount?esc(amt(l.amount)):''}</td><td>${esc(mname(l.assignedTo))}</td><td>${stageTag(l.stage)}</td><td>${l.lastDisp?esc(DL[l.lastDisp]?.[1]||l.lastDisp):''}<div class="mut">${esc(ft(l.lastCallAt))}</div></td><td class="num" style="${od?'color:var(--bad);font-weight:600':''}">${esc(fd(l.nextFU))} ${esc(l.fuTime||'')}</td></tr>`}).join('')}</tbody></table></div>`}
+  return`<div class="scroll"><table class="stack"><thead><tr>${sel?'<th><input type="checkbox" id="selAll" style="width:20px;min-height:20px"></th>':''}<th>Customer</th><th>Product</th><th>City</th><th class="r">Amount</th><th>Telecaller</th><th>Stage</th><th>Last call</th><th>Follow-up</th></tr></thead><tbody>${list.map(l=>{const od=l.nextFU&&l.nextFU<today()&&!CLOSED.includes(l.stage);return`<tr class="click" data-id="${esc(l.id)}">${sel?`<td><input type="checkbox" data-sel="${esc(l.id)}" ${S.sel.has(l.id)?'checked':''} style="width:20px;min-height:20px"></td>`:''}<td><b>${esc(l.name||'—')}</b><div class="mut num">${esc(showMob(l.mobile))}</div></td><td>${esc(pshort(l.product))}</td><td>${esc(l.city)}</td><td class="r num">${l.amount?esc(amt(l.amount)):''}</td><td>${esc(mname(l.assignedTo))}</td><td>${stageTag(l.stage)}</td><td>${l.lastDisp?esc(DL[l.lastDisp]?.[1]||l.lastDisp):''}<div class="mut">${esc(ft(l.lastCallAt))}</div></td><td class="num" style="${od?'color:var(--bad);font-weight:600':''}">${esc(fd(l.nextFU))} ${esc(l.fuTime||'')}</td></tr>`}).join('')}</tbody></table></div>`}
 function bindRows(root){document.querySelectorAll(root+' tr[data-id]').forEach(tr=>tr.onclick=e=>{if(e.target.closest('input'))return;openLead(tr.dataset.id)})}
 
 /* ---------- leads & allocation ---------- */
 V.leads={shell:()=>`<div class="vh"><div><h2>Leads & data allotment</h2><div class="mut" id="lsub"></div></div>
-  <div class="row">${isAdmin()?'<button class="btn k" id="imp">Import data</button><button class="btn" id="auto">Auto allot</button>':''}${isAdmin()?'<button class="btn" id="add">+ New lead</button>':''}<button class="btn" id="csv">Copy CSV</button></div></div>
+  <div class="row">${isAdmin()?'<button class="btn k" id="imp">Import data</button><button class="btn" id="auto">Auto allot</button>':''}${isAdmin()?'<button class="btn" id="add">+ New lead</button>':''}${isAdmin()?'<button class="btn" id="csv">Copy CSV</button>':''}</div></div>
   <div class="row" style="margin-bottom:10px"><input id="lq" placeholder="Search by name / mobile / city" style="flex:2 1 220px" value="${esc(S.f.q)}">
   <select id="ls" style="flex:1 1 150px">${opts(STAGES,S.f.stage,'All stages')}</select>
   <select id="lp" style="flex:1 1 150px">${opts(PRODUCTS,S.f.prod,'All products')}</select>
@@ -263,7 +265,7 @@ V.leads={shell:()=>`<div class="vh"><div><h2>Leads & data allotment</h2><div cla
   if($('#la'))$('#la').onchange=e=>{S.f.agent=e.target.value;fl()};
   if($('#more'))$('#more').onclick=()=>{S.f.limit+=200;render(false)};
   if($('#add'))$('#add').onclick=()=>leadForm();
-  $('#csv').onclick=()=>{const h=['Name','Mobile','City','Product','Amount','Source','Telecaller','Stage','Last Disposition','Next Follow-up','Bank','Login Amt','Approved Amt','Disbursed Amt'];
+  if($('#csv'))$('#csv').onclick=()=>{const h=['Name','Mobile','City','Product','Amount','Source','Telecaller','Stage','Last Disposition','Next Follow-up','Bank','Login Amt','Approved Amt','Disbursed Amt'];
    const rows=list.map(l=>[l.name,l.mobile,l.city,l.product,l.amount,l.source,mname(l.assignedTo),l.stage,l.lastDisp,l.nextFU,l.bank,l.loginAmt,l.apprAmt,l.disbAmt].map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(','));
    navigator.clipboard.writeText([h.join(','),...rows].join('\n')).then(()=>toast(list.length+' leads copied — paste into Excel'),()=>toast('Could not copy'))};
   if(!isAdmin())return;
@@ -378,7 +380,7 @@ V.pipeline={shell:()=>`<div class="vh"><div><h2>Login · Approval · Disbursal</
   $('#pt').innerHTML=pills(Object.keys(F).map(k=>[k,SL[k]]),S.pp.stage,'data-ps');
   $('#pt').querySelectorAll('[data-ps]').forEach(b=>b.onclick=()=>{S.pp.stage=b.dataset.ps;render(false)});
   const list=g(S.pp.stage).sort((a,b)=>String(b[F[S.pp.stage][0]]).localeCompare(String(a[F[S.pp.stage][0]])));
-  $('#pl').innerHTML=list.length?`<div class="scroll"><table class="stack"><thead><tr><th>Customer</th><th>Product</th><th>Bank</th><th>Telecaller</th><th class="r">Login ₹</th><th class="r">Approved ₹</th><th class="r">Disbursed ₹</th><th>Date</th></tr></thead><tbody>${list.map(l=>`<tr class="click" data-id="${esc(l.id)}"><td><b>${esc(l.name||'—')}</b><div class="mut num">${esc(l.mobile)}</div></td><td>${esc(pshort(l.product))}</td><td>${esc(l.bank)}</td><td>${esc(mname(l.assignedTo))}</td><td class="r num">${l.loginAmt?esc(amt(l.loginAmt)):''}</td><td class="r num">${l.apprAmt?esc(amt(l.apprAmt)):''}</td><td class="r num">${l.disbAmt?esc(amt(l.disbAmt)):''}</td><td class="num">${esc(fd(l[F[S.pp.stage][0]]))}</td></tr>`).join('')}</tbody></table></div>`:'<div class="empty">No files in this period</div>';
+  $('#pl').innerHTML=list.length?`<div class="scroll"><table class="stack"><thead><tr><th>Customer</th><th>Product</th><th>Bank</th><th>Telecaller</th><th class="r">Login ₹</th><th class="r">Approved ₹</th><th class="r">Disbursed ₹</th><th>Date</th></tr></thead><tbody>${list.map(l=>`<tr class="click" data-id="${esc(l.id)}"><td><b>${esc(l.name||'—')}</b><div class="mut num">${esc(showMob(l.mobile))}</div></td><td>${esc(pshort(l.product))}</td><td>${esc(l.bank)}</td><td>${esc(mname(l.assignedTo))}</td><td class="r num">${l.loginAmt?esc(amt(l.loginAmt)):''}</td><td class="r num">${l.apprAmt?esc(amt(l.apprAmt)):''}</td><td class="r num">${l.disbAmt?esc(amt(l.disbAmt)):''}</td><td class="num">${esc(fd(l[F[S.pp.stage][0]]))}</td></tr>`).join('')}</tbody></table></div>`:'<div class="empty">No files in this period</div>';
   bindRows('#pl');
   const bk=[...new Set(L.filter(l=>l.bank).map(l=>l.bank))].map(b=>{const a=L.filter(l=>l.bank===b);return[b,a.filter(l=>inR(l.loginDate,R)).length,a.filter(l=>inR(l.apprDate,R)).length,sum(a.filter(l=>inR(l.disbDate,R)),'disbAmt')]}).filter(r=>r[1]||r[2]||r[3]).sort((a,b)=>b[3]-a[3]);
   $('#pb').innerHTML=bk.length?`<table><thead><tr><th>Bank / NBFC</th><th class="r">Login</th><th class="r">Approval</th><th class="r">Disbursal</th></tr></thead><tbody>${bk.map(r=>`<tr><td>${esc(r[0])}</td><td class="r num">${r[1]}</td><td class="r num">${r[2]}</td><td class="r num">${esc(amt(r[3]))}</td></tr>`).join('')}</tbody></table>`:'<div class="empty">No logins yet</div>';
@@ -400,8 +402,8 @@ function openLead(id){S.open=id;S.cf={};const l=S.leads.find(x=>x.id===id);if(!l
   const ad=isAdmin();
   $('#pn').innerHTML=`<div class="row" style="justify-content:space-between"><span class="mut">Lead · ${esc(pshort(l.product)||'no product')}</span><button class="btn s" data-close>✕ Inactive</button></div>
   <h2 style="margin-top:6px">${esc(l.name||'No name')}</h2>
-  <div class="row" style="margin:6px 0 4px"><span class="big num">${esc(l.mobile)}</span></div>
-  <div class="row"><a class="btn p" href="tel:+91${esc(l.mobile)}">📞 Call</a><button class="btn" id="cp">Copy number</button><a class="btn" href="https://wa.me/91${esc(l.mobile)}" target="_blank" rel="noopener">WhatsApp</a></div>
+  <div class="row" style="margin:6px 0 4px"><span class="big num">${esc(showMob(l.mobile))}</span></div>
+  ${isAdmin()?`<div class="row"><a class="btn p" href="tel:+91${esc(l.mobile)}">📞 Call</a><button class="btn" id="cp">Copy number</button><a class="btn" href="https://wa.me/91${esc(l.mobile)}" target="_blank" rel="noopener">WhatsApp</a></div>`:'<div class="mut" style="font-size:13px">Use the Atharva CRM Android app to call this customer. The number is hidden to keep customer data safe.</div>'}
   <div class="mut" style="font-size:13px;margin-top:4px">If the call button does not work, copy the number and dial from your phone.</div>
 
   <div class="card" style="margin-top:14px"><h3>Record call outcome</h3>
@@ -419,7 +421,7 @@ function openLead(id){S.open=id;S.cf={};const l=S.leads.find(x=>x.id===id);if(!l
 
   <div class="card" style="margin-top:14px"><h3>Customer & loan status</h3>
    <div class="f2" style="margin-top:10px">
-    <label class="f">Name<input id="ln" value="${esc(l.name)}"></label><label class="f">Mobile<input id="lm" value="${esc(l.mobile)}" inputmode="tel"></label>
+    <label class="f">Name<input id="ln" value="${esc(l.name)}"></label><label class="f">Mobile<input id="lm" value="${esc(showMob(l.mobile))}" ${isAdmin()?'':'readonly'} inputmode="tel"></label>
     <label class="f">City<input id="lc" value="${esc(l.city)}"></label><label class="f">Product<select id="lp2">${opts(PRODUCTS,l.product,'Choose')}</select></label>
     <label class="f">Loan amount (₹)<input id="la2" type="number" value="${esc(l.amount)}"></label><label class="f">Monthly income / turnover (₹)<input id="li" type="number" value="${esc(l.income)}"></label>
     <label class="f">Profile<select id="lpf">${opts(['Salaried','Self-employed','Professional (CA/Doctor)','Business'],l.profile,'—')}</select></label><label class="f">Source<input id="lsr" value="${esc(l.source)}"></label>
@@ -434,7 +436,7 @@ function openLead(id){S.open=id;S.cf={};const l=S.leads.find(x=>x.id===id);if(!l
   <div style="margin-top:14px"><h3>Call history</h3><div class="hist" id="dh" style="margin-top:8px"></div></div>`;
   $('#dr').classList.add('open');
   $('#pn').querySelectorAll('[data-close]').forEach(b=>b.onclick=closeLead);
-  $('#cp').onclick=()=>navigator.clipboard.writeText(l.mobile).then(()=>toast('Number copied'),()=>toast('Could not copy'));
+  if($('#cp'))$('#cp').onclick=()=>navigator.clipboard.writeText(l.mobile).then(()=>toast('Number copied'),()=>toast('Could not copy'));
   const drawDisp=()=>{const c=S.cf.conn;$('#cd').innerHTML=DISPS.filter(d=>c==null||!!d[2]===(c==='1')).map(d=>`<button data-v="${esc(d[0])}" class="${d[0]===S.cf.disp?'on':''}">${esc(d[1])}</button>`).join('');
    $('#cd').querySelectorAll('button').forEach(b=>b.onclick=()=>{S.cf.disp=b.dataset.v;drawDisp();const d=DL[S.cf.disp];if(d[4]&&!$('#cfd').value)$('#cfd').value=d[2]?addDays(1):addDays(d[0]==='Ringing'||d[0]==='Busy'?0:1);if(!d[4])$('#cfd').value='';if(d[0]==='Interested'&&!S.cf.int){S.cf.int='yes';seg('#ci','yes')}})};
   const seg=(sel,v)=>$(sel).querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));
@@ -479,7 +481,7 @@ async function saveCall(){
 async function saveLead(){
   const l=S.leads.find(x=>x.id===S.open);if(!l)return;
   const v=id=>$(id).value.trim(),n=id=>+$(id).value||'';
-  const mob=normMob(v('#lm'));if(mob.length!==10)return toast('Mobile must be 10 digits');const clash=S.leads.find(x=>x.id!==l.id&&x.mobile===mob);if(clash)return toast('This number already belongs to '+(clash.name||'another lead')+' ('+mname(clash.assignedTo)+')');
+  const mob=isAdmin()?normMob(v('#lm')):l.mobile;if(mob.length!==10)return toast('Mobile must be 10 digits');const clash=S.leads.find(x=>x.id!==l.id&&x.mobile===mob);if(clash)return toast('This number already belongs to '+(clash.name||'another lead')+' ('+mname(clash.assignedTo)+')');
   const stage=v('#lst'),t=today();
   const u={name:v('#ln'),mobile:mob,city:v('#lc'),product:v('#lp2'),amount:n('#la2'),income:n('#li'),profile:v('#lpf'),source:v('#lsr'),stage,bank:v('#lb'),appNo:v('#lap'),loginDate:v('#lld'),loginAmt:n('#lla'),apprDate:v('#lad'),apprAmt:n('#laa'),disbDate:v('#ldd'),disbAmt:n('#lda'),notes:v('#lnt')};
   if(isAdmin()&&v('#lat')!==(l.assignedTo||''))Object.assign(u,{assignedTo:v('#lat'),assignedAt:Date.now()});
@@ -531,6 +533,7 @@ route();
     unsub.push(db.doc('users/'+u.uid).onSnapshot(s=>{
       const me={id:u.uid,...(s.data()||{})};
       S.team=[me,...S.team.filter(m=>m.id!==u.uid)];S.loaded.team=1;
+      document.body.classList.toggle('lock',!isAdmin());
       if(approved())startWork();else{S.loaded.leads=1;renderWho()}
     },err));
   });
