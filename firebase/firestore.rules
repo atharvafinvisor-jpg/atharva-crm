@@ -1,0 +1,50 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function ownerEmail() {
+      return signedIn() && request.auth.token.email == 'atharvafinvisor@gmail.com'
+        && request.auth.token.email_verified == true;
+    }
+    function hasProfile() { return signedIn() && exists(/databases/$(database)/documents/users/$(request.auth.uid)); }
+    function me() { return get(/databases/$(database)/documents/users/$(request.auth.uid)).data; }
+    function approved() {
+      return ownerEmail() || (hasProfile() && me().get('active', true) != false
+        && me().role in ['Admin', 'Team Leader', 'Telecaller', 'Sub-DSA']);
+    }
+    function isAdmin() { return ownerEmail() || (approved() && me().role in ['Admin', 'Team Leader']); }
+
+    // Team members. Anyone can create their own profile as "pending"; only admins approve.
+    match /users/{uid} {
+      allow read: if signedIn() && (request.auth.uid == uid || approved());
+      allow create: if signedIn() && request.auth.uid == uid && request.resource.data.role == 'pending';
+      allow update: if isAdmin() || (request.auth.uid == uid
+        && request.resource.data.role == resource.data.role
+        && request.resource.data.get('active', true) == resource.data.get('active', true));
+      allow delete: if isAdmin();
+    }
+
+    // Leads: admins see all; a telecaller sees and updates only leads allotted to them,
+    // and cannot hand a lead to someone else (so one lead never sits with two people).
+    match /leads/{id} {
+      allow read: if isAdmin() || (approved() && resource.data.assignedTo == request.auth.uid);
+      allow create, delete: if isAdmin();
+      allow update: if isAdmin() || (approved()
+        && resource.data.assignedTo == request.auth.uid
+        && request.resource.data.assignedTo == resource.data.assignedTo);
+    }
+
+    // Daily call log, one document per telecaller per day.
+    match /calllog/{id} {
+      allow read: if isAdmin() || (approved() && (resource == null || resource.data.agent == request.auth.uid));
+      allow create, update: if approved() && request.resource.data.agent == request.auth.uid
+        && id.matches('.*__' + request.auth.uid);
+      allow delete: if isAdmin();
+    }
+
+    match /settings/{id} {
+      allow read: if approved();
+      allow write: if isAdmin();
+    }
+  }
+}
