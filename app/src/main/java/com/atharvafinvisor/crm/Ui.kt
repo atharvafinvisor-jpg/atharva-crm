@@ -1,0 +1,509 @@
+@file:OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+
+package com.atharvafinvisor.crm
+
+import android.app.DatePickerDialog
+import android.app.TimePickerDialog
+import android.content.Intent
+import android.net.Uri
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.ScrollableTabRow
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Tab
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.lightColorScheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.delay
+import java.util.Calendar
+import java.util.Locale
+
+private val Ink = Color(0xFF111214)
+private val Accent = Color(0xFFFF4F00)
+private val Alu = Color(0xFFE9EAEC)
+private val Ok = Color(0xFF137A3E)
+private val Bad = Color(0xFFB42318)
+private val Muted = Color(0xFF5D626B)
+
+@Composable
+fun CrmTheme(content: @Composable () -> Unit) {
+    MaterialTheme(
+        colorScheme = lightColorScheme(
+            primary = Accent, onPrimary = Color.White, secondary = Ink,
+            background = Alu, surface = Color.White
+        ),
+        content = content
+    )
+}
+
+@Composable
+fun AppRoot(vm: AppViewModel) {
+    val snack = remember { SnackbarHostState() }
+    LaunchedEffect(vm.message) {
+        vm.message?.let { snack.showSnackbar(it); vm.message = null }
+    }
+    Scaffold(snackbarHost = { SnackbarHost(snack) }, containerColor = Alu) { pad ->
+        Box(Modifier.padding(pad).fillMaxSize()) {
+            when {
+                vm.uid == null -> AuthScreen(vm)
+                !vm.profileLoaded -> Loading("प्रोफ़ाइल लोड हो रही है…")
+                !vm.approved -> PendingScreen(vm)
+                vm.openLeadId != null && vm.lead(vm.openLeadId) != null -> LeadScreen(vm, vm.lead(vm.openLeadId)!!)
+                else -> HomeScreen(vm)
+            }
+            if (vm.checkingCall) Loading("कॉल की जानकारी ली जा रही है…", overlay = true)
+            vm.nextCall?.let { AutoDialDialog(vm, it) }
+        }
+    }
+}
+
+@Composable
+private fun Loading(text: String, overlay: Boolean = false) {
+    Box(
+        Modifier.fillMaxSize().background(if (overlay) Color(0x99000000) else Alu),
+        contentAlignment = Alignment.Center
+    ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            CircularProgressIndicator(color = Accent)
+            Spacer(Modifier.height(12.dp))
+            Text(text, color = if (overlay) Color.White else Ink)
+        }
+    }
+}
+
+// ---------------- auth ----------------
+@Composable
+private fun AuthScreen(vm: AppViewModel) {
+    var register by rememberSaveable { mutableStateOf(false) }
+    var name by rememberSaveable { mutableStateOf("") }
+    var mobile by rememberSaveable { mutableStateOf("") }
+    var email by rememberSaveable { mutableStateOf("") }
+    var pass by rememberSaveable { mutableStateOf("") }
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Spacer(Modifier.height(24.dp))
+        Text("Atharva Finvisor", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = Ink)
+        Text(if (register) "नया अकाउंट बनाएँ" else "टेलीकॉलिंग CRM में लॉगिन करें", color = Muted)
+        if (register) {
+            OutlinedTextField(name, { name = it }, label = { Text("पूरा नाम") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+            OutlinedTextField(
+                mobile, { mobile = it }, label = { Text("मोबाइल") }, modifier = Modifier.fillMaxWidth(), singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone)
+            )
+        }
+        OutlinedTextField(
+            email, { email = it }, label = { Text("ईमेल") }, modifier = Modifier.fillMaxWidth(), singleLine = true,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email)
+        )
+        OutlinedTextField(
+            pass, { pass = it }, label = { Text("पासवर्ड") }, modifier = Modifier.fillMaxWidth(), singleLine = true,
+            visualTransformation = PasswordVisualTransformation(),
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password)
+        )
+        Button(
+            onClick = { if (register) vm.register(name, mobile, email, pass) else vm.login(email, pass) },
+            enabled = !vm.busy, modifier = Modifier.fillMaxWidth().height(52.dp)
+        ) { Text(if (vm.busy) "रुकिए…" else if (register) "रजिस्टर करें" else "लॉगिन") }
+        TextButton(onClick = { register = !register }, modifier = Modifier.fillMaxWidth()) {
+            Text(if (register) "पहले से अकाउंट है? लॉगिन करें" else "नए टेलीकॉलर? रजिस्टर करें", color = Ink)
+        }
+    }
+}
+
+@Composable
+private fun PendingScreen(vm: AppViewModel) {
+    Column(
+        Modifier.fillMaxSize().padding(24.dp),
+        verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Text("नमस्ते ${vm.name}", fontSize = 22.sp, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(8.dp))
+        Text(
+            if (vm.profile?.get("active") == false) "आपका अकाउंट बंद कर दिया गया है। Admin से बात करें।"
+            else "आपका अकाउंट Admin की मंज़ूरी का इंतज़ार कर रहा है। मंज़ूरी मिलते ही लीड्स यहाँ दिखेंगी।",
+            color = Muted
+        )
+        Spacer(Modifier.height(16.dp))
+        OutlinedButton(onClick = { vm.logout() }) { Text("लॉगआउट") }
+    }
+}
+
+// ---------------- home ----------------
+@Composable
+private fun HomeScreen(vm: AppViewModel) {
+    val ctx = LocalContext.current
+    val perms = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { res ->
+        if (res.values.any { !it }) vm.message = "कॉल, कॉल लॉग और रिकॉर्डिंग की अनुमति दें — तभी सब अपने-आप दर्ज होगा"
+    }
+    LaunchedEffect(Unit) {
+        val missing = CallHelper.neededPermissions().filter { !CallHelper.has(ctx, it) }
+        if (missing.isNotEmpty()) perms.launch(missing.toTypedArray())
+    }
+    var tab by rememberSaveable { mutableStateOf(0) }
+    val lists = listOf(
+        "आज/ओवरड्यू" to vm.dueFollowUps(), "नई" to vm.fresh(),
+        "आगे के" to vm.upcoming(), "सभी" to vm.all()
+    )
+    Column(Modifier.fillMaxSize()) {
+        TopAppBar(
+            title = {
+                Column {
+                    Text("Atharva CRM", fontWeight = FontWeight.Bold)
+                    Text("${vm.name} · ${vm.role.ifEmpty { "Admin" }}", fontSize = 12.sp, color = Color(0xFFB9BEC6))
+                }
+            },
+            actions = {
+                if (vm.isAdmin && BuildConfig.WEB_URL.isNotEmpty()) {
+                    TextButton(onClick = {
+                        ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(BuildConfig.WEB_URL)))
+                    }) { Text("Admin", color = Color.White) }
+                }
+                TextButton(onClick = { vm.logout() }) { Text("लॉगआउट", color = Color(0xFFB9BEC6)) }
+            },
+            colors = TopAppBarDefaults.topAppBarColors(containerColor = Ink, titleContentColor = Color.White)
+        )
+        TodayStats(vm)
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Switch(checked = vm.autoDial, onCheckedChange = { vm.autoDial = it })
+            Spacer(Modifier.width(8.dp))
+            Text("ऑटो-डायल", fontWeight = FontWeight.Medium)
+            Spacer(Modifier.weight(1f))
+            Button(onClick = {
+                val n = vm.nextInQueue(null)
+                if (n == null) vm.message = "कॉल के लिए कोई लीड बाकी नहीं" else vm.call(ctx, n)
+            }) { Text("अगला कॉल ▶") }
+        }
+        ScrollableTabRow(selectedTabIndex = tab, containerColor = Alu, edgePadding = 8.dp) {
+            lists.forEachIndexed { i, (label, l) ->
+                Tab(selected = tab == i, onClick = { tab = i }, text = { Text("$label ${l.size}") })
+            }
+        }
+        val list = lists[tab].second
+        if (!vm.leadsLoaded) Loading("लीड्स लोड हो रही हैं…")
+        else if (list.isEmpty()) {
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Text("इस लिस्ट में कोई लीड नहीं", color = Muted)
+            }
+        } else {
+            LazyColumn(
+                contentPadding = PaddingValues(12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                items(list, key = { it.id }) { l -> LeadCard(l) { vm.openLeadId = l.id; vm.outcome = null } }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TodayStats(vm: AppViewModel) {
+    val c = vm.todayCalls
+    val conn = c.count { it["conn"] == true }
+    val intr = c.count { it["disp"] == "Interested" || it["int"] == "yes" }
+    Row(
+        Modifier.fillMaxWidth().padding(12.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Stat("आज कॉल", c.size.toString(), Modifier.weight(1f))
+        Stat("कनेक्ट", conn.toString(), Modifier.weight(1f))
+        Stat("इंटरेस्टेड", intr.toString(), Modifier.weight(1f))
+        Stat("फॉलो-अप", vm.dueFollowUps().size.toString(), Modifier.weight(1f), hot = true)
+    }
+}
+
+@Composable
+private fun Stat(label: String, value: String, modifier: Modifier, hot: Boolean = false) {
+    Card(
+        modifier, shape = RoundedCornerShape(12.dp),
+        colors = CardDefaults.cardColors(containerColor = Color.White)
+    ) {
+        Column(Modifier.padding(10.dp)) {
+            Text(label, fontSize = 11.sp, color = Muted)
+            Text(value, fontSize = 22.sp, fontWeight = FontWeight.SemiBold, color = if (hot) Accent else Ink)
+        }
+    }
+}
+
+@Composable
+private fun LeadCard(l: Lead, onClick: () -> Unit) {
+    val overdue = l.nextFU.isNotEmpty() && l.nextFU < C.today() && !l.isClosed
+    Card(
+        Modifier.fillMaxWidth().clickable { onClick() }, shape = RoundedCornerShape(12.dp),
+        colors = CardDefaults.cardColors(containerColor = Color.White)
+    ) {
+        Column(Modifier.padding(14.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(l.name.ifEmpty { "नाम नहीं" }, fontWeight = FontWeight.SemiBold, fontSize = 16.sp, modifier = Modifier.weight(1f))
+                Text(C.stageLabel(l.stage), fontSize = 12.sp, color = if (l.isClosed) Bad else Ink, fontWeight = FontWeight.Medium)
+            }
+            Text("${l.mobile} · ${l.city}${if (l.product.isNotEmpty()) " · " + l.product.substringBefore(" - ") else ""}", color = Muted, fontSize = 13.sp)
+            if (l.lastDisp.isNotEmpty() || l.nextFU.isNotEmpty()) {
+                Spacer(Modifier.height(4.dp))
+                Row {
+                    if (l.lastDisp.isNotEmpty()) Text((C.disp(l.lastDisp)?.label ?: l.lastDisp) + "  ", fontSize = 13.sp)
+                    if (l.nextFU.isNotEmpty()) Text(
+                        "फॉलो-अप: ${C.shortDate(l.nextFU)} ${l.fuTime}", fontSize = 13.sp,
+                        color = if (overdue) Bad else Ink, fontWeight = if (overdue) FontWeight.Bold else FontWeight.Normal
+                    )
+                }
+            }
+        }
+    }
+}
+
+// ---------------- lead + outcome ----------------
+@Composable
+private fun LeadScreen(vm: AppViewModel, l: Lead) {
+    val ctx = LocalContext.current
+    BackHandler { vm.openLeadId = null; vm.outcome = null }
+    Column(Modifier.fillMaxSize()) {
+        TopAppBar(
+            title = { Text(l.name.ifEmpty { "लीड" }, fontWeight = FontWeight.Bold) },
+            navigationIcon = { TextButton(onClick = { vm.openLeadId = null; vm.outcome = null }) { Text("←", color = Color.White, fontSize = 20.sp) } },
+            colors = TopAppBarDefaults.topAppBarColors(containerColor = Ink, titleContentColor = Color.White)
+        )
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(14.dp)) {
+            Text(l.mobile, fontSize = 30.sp, fontWeight = FontWeight.SemiBold)
+            Text(
+                listOf(l.city, l.product, l.source, C.stageLabel(l.stage)).filter { it.isNotEmpty() }.joinToString(" · "),
+                color = Muted
+            )
+            Spacer(Modifier.height(10.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(onClick = { vm.call(ctx, l) }, modifier = Modifier.weight(1f).height(52.dp)) { Text("📞 कॉल करें", fontSize = 16.sp) }
+                OutlinedButton(
+                    onClick = { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/91${l.mobile}"))) },
+                    modifier = Modifier.height(52.dp)
+                ) { Text("WhatsApp") }
+            }
+            Spacer(Modifier.height(14.dp))
+            OutcomeForm(vm, l)
+            Spacer(Modifier.height(14.dp))
+            Text("कॉल हिस्ट्री", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+            Spacer(Modifier.height(6.dp))
+            if (l.hist.isEmpty()) Text("अभी कोई कॉल दर्ज नहीं", color = Muted)
+            l.hist.forEach { h -> HistItem(h) }
+            Spacer(Modifier.height(40.dp))
+        }
+    }
+}
+
+@Composable
+private fun HistItem(h: Map<String, Any?>) {
+    val ctx = LocalContext.current
+    Card(
+        Modifier.fillMaxWidth().padding(vertical = 4.dp), shape = RoundedCornerShape(10.dp),
+        colors = CardDefaults.cardColors(containerColor = Color.White)
+    ) {
+        Column(Modifier.padding(12.dp)) {
+            Row {
+                Text(C.disp(h["disp"] as? String)?.label ?: (h["disp"]?.toString() ?: "—"), fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                Text(C.timeOf((h["at"] as? Number)?.toLong() ?: 0L), fontSize = 12.sp, color = Muted)
+            }
+            val dur = (h["durSec"] as? Number)?.toLong() ?: 0L
+            val parts = listOfNotNull(
+                if (h["conn"] == true) "कनेक्ट" else "कनेक्ट नहीं",
+                if (dur > 0) AppViewModel.fmtDur(dur) else null,
+                (h["fu"] as? String)?.takeIf { it.isNotEmpty() }?.let { "फॉलो-अप ${C.shortDate(it)}" }
+            )
+            Text(parts.joinToString(" · "), fontSize = 12.sp, color = Muted)
+            (h["remark"] as? String)?.takeIf { it.isNotEmpty() }?.let { Text(it, fontSize = 14.sp) }
+            val rec = h["rec"] as? Map<*, *>
+            val url = rec?.get("url") as? String
+            if (url != null && url.startsWith("https://")) {
+                TextButton(onClick = { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }) { Text("▶ रिकॉर्डिंग सुनें") }
+            }
+        }
+    }
+}
+
+@Composable
+private fun OutcomeForm(vm: AppViewModel, l: Lead) {
+    val ctx = LocalContext.current
+    val o = vm.outcome?.takeIf { it.leadId == l.id }
+    var conn by remember(o) { mutableStateOf(o?.connected) }
+    var disp by remember(o) { mutableStateOf("") }
+    var interest by remember(o) { mutableStateOf("") }
+    var fu by remember(o) { mutableStateOf("") }
+    var ft by remember(o) { mutableStateOf("") }
+    var remark by remember(o) { mutableStateOf("") }
+    var link by remember(o) { mutableStateOf("") }
+    var stage by remember(o) { mutableStateOf("") }
+    var stageMenu by remember { mutableStateOf(false) }
+
+    Card(shape = RoundedCornerShape(12.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text("कॉल का नतीजा", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+            if (o != null) Text(o.note, color = if (o.connected == true) Ok else Accent, fontWeight = FontWeight.Medium)
+
+            Text("कॉल कनेक्ट हुई?", color = Muted, fontSize = 13.sp)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterChip(selected = conn == true, onClick = { conn = true; if (C.disp(disp)?.connected == false) disp = "" }, label = { Text("हाँ") })
+                FilterChip(selected = conn == false, onClick = { conn = false; if (C.disp(disp)?.connected == true) disp = ""; interest = "" }, label = { Text("नहीं") })
+            }
+
+            Text("नतीजा", color = Muted, fontSize = 13.sp)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                C.DISPS.filter { conn == null || it.connected == conn }.forEach { d ->
+                    FilterChip(selected = disp == d.key, onClick = {
+                        disp = d.key
+                        if (conn == null) conn = d.connected
+                        if (d.needsFollowUp && fu.isEmpty()) fu = if (d.connected) C.addDays(1) else C.today()
+                        if (!d.needsFollowUp) { fu = ""; ft = "" }
+                        if (d.key == "Interested" && interest.isEmpty()) interest = "yes"
+                    }, label = { Text(d.label) })
+                }
+            }
+
+            if (conn != false) {
+                Text("कस्टमर इंटरेस्टेड?", color = Muted, fontSize = 13.sp)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf("yes" to "हाँ", "maybe" to "शायद", "no" to "नहीं").forEach { (k, lab) ->
+                        FilterChip(selected = interest == k, onClick = { interest = k }, label = { Text(lab) })
+                    }
+                }
+            }
+
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                OutlinedButton(onClick = {
+                    val c = Calendar.getInstance()
+                    DatePickerDialog(ctx, { _, y, m, d -> fu = String.format(Locale.US, "%04d-%02d-%02d", y, m + 1, d) },
+                        c.get(Calendar.YEAR), c.get(Calendar.MONTH), c.get(Calendar.DAY_OF_MONTH)).show()
+                }) { Text(if (fu.isEmpty()) "फॉलो-अप तारीख़" else C.shortDate(fu)) }
+                OutlinedButton(onClick = {
+                    val c = Calendar.getInstance()
+                    TimePickerDialog(ctx, { _, h, m -> ft = String.format(Locale.US, "%02d:%02d", h, m) },
+                        c.get(Calendar.HOUR_OF_DAY), c.get(Calendar.MINUTE), true).show()
+                }) { Text(ft.ifEmpty { "समय" }) }
+                if (fu.isNotEmpty()) TextButton(onClick = { fu = ""; ft = "" }) { Text("हटाएँ") }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                listOf("आज" to 0, "कल" to 1, "2 दिन" to 2, "1 हफ़्ता" to 7).forEach { (lab, n) ->
+                    TextButton(onClick = { fu = C.addDays(n) }) { Text(lab, fontSize = 13.sp) }
+                }
+            }
+
+            OutlinedTextField(
+                remark, { remark = it }, label = { Text("क्या बात हुई (रिमार्क)") },
+                modifier = Modifier.fillMaxWidth(), minLines = 2
+            )
+
+            if (o?.recordingUri == null) {
+                OutlinedTextField(
+                    link, { link = it }, label = { Text("रिकॉर्डिंग लिंक (अगर फ़ाइल अपने-आप नहीं मिली)") },
+                    modifier = Modifier.fillMaxWidth(), singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri)
+                )
+            } else {
+                Text("🎙 ${o?.recordingName ?: "रिकॉर्डिंग"} — सेव करते समय अपलोड होगी", fontSize = 13.sp, color = Ok)
+            }
+
+            Box {
+                OutlinedButton(onClick = { stageMenu = !stageMenu }) {
+                    Text("स्टेज: " + if (stage.isEmpty()) "नतीजे से अपने-आप" else C.stageLabel(stage))
+                }
+            }
+            if (stageMenu) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    FilterChip(selected = stage.isEmpty(), onClick = { stage = ""; stageMenu = false }, label = { Text("अपने-आप") })
+                    C.STAGES.forEach { (k, lab) ->
+                        FilterChip(selected = stage == k, onClick = { stage = k; stageMenu = false }, label = { Text(lab) })
+                    }
+                }
+            }
+
+            HorizontalDivider()
+            Button(
+                onClick = {
+                    val c = conn
+                    if (c == null) { vm.message = "कॉल कनेक्ट हुई या नहीं — चुनें"; return@Button }
+                    if (disp.isEmpty()) { vm.message = "कॉल का नतीजा चुनें"; return@Button }
+                    if (link.isNotEmpty() && !link.startsWith("https://")) { vm.message = "लिंक https:// से शुरू होना चाहिए"; return@Button }
+                    vm.saveCall(
+                        l, CallForm(c, disp, interest, fu, ft, remark.trim(), o?.durationSec ?: 0L, link.trim(), stage)
+                    ) { vm.openLeadId = null }
+                },
+                enabled = !vm.busy, modifier = Modifier.fillMaxWidth().height(52.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = Ink)
+            ) { Text(if (vm.busy) "सेव हो रहा है…" else "कॉल सेव करें") }
+        }
+    }
+}
+
+@Composable
+private fun AutoDialDialog(vm: AppViewModel, next: Lead) {
+    val ctx = LocalContext.current
+    var left by remember(next.id) { mutableIntStateOf(5) }
+    LaunchedEffect(next.id) {
+        while (left > 0) { delay(1000); left-- }
+        if (vm.nextCall?.id == next.id) vm.call(ctx, next)
+    }
+    AlertDialog(
+        onDismissRequest = { vm.nextCall = null },
+        title = { Text("अगला कॉल $left सेकंड में") },
+        text = { Text("${next.name.ifEmpty { "नाम नहीं" }}\n${next.mobile} · ${next.city}") },
+        confirmButton = { Button(onClick = { vm.call(ctx, next) }) { Text("अभी कॉल करें") } },
+        dismissButton = { TextButton(onClick = { vm.nextCall = null; vm.autoDial = false }) { Text("रोकें") } }
+    )
+}

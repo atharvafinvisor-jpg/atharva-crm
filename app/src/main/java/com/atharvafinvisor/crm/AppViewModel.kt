@@ -1,0 +1,294 @@
+package com.atharvafinvisor.crm
+
+import android.app.Application
+import android.content.Context
+import android.net.Uri
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.firestore.FieldValue
+import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.ListenerRegistration
+import com.google.firebase.firestore.SetOptions
+import com.google.firebase.storage.FirebaseStorage
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.tasks.await
+
+data class CallForm(
+    val connected: Boolean,
+    val disp: String,
+    val interest: String,
+    val followUp: String,
+    val followUpTime: String,
+    val remark: String,
+    val durationSec: Long,
+    val recLink: String,
+    val stageOverride: String
+)
+
+class AppViewModel(app: Application) : AndroidViewModel(app) {
+    private val auth = FirebaseAuth.getInstance()
+    private val db = FirebaseFirestore.getInstance()
+    private val regs = mutableListOf<ListenerRegistration>()
+    private var listeningFor: String? = "-"
+
+    var uid by mutableStateOf(auth.currentUser?.uid)
+        private set
+    var email by mutableStateOf(auth.currentUser?.email ?: "")
+        private set
+    var profile by mutableStateOf<Map<String, Any?>?>(null)
+        private set
+    var profileLoaded by mutableStateOf(false)
+        private set
+    var leads by mutableStateOf<List<Lead>>(emptyList())
+        private set
+    var leadsLoaded by mutableStateOf(false)
+        private set
+    var todayCalls by mutableStateOf<List<Map<String, Any?>>>(emptyList())
+        private set
+
+    var openLeadId by mutableStateOf<String?>(null)
+    var outcome by mutableStateOf<Outcome?>(null)
+    var busy by mutableStateOf(false)
+    var message by mutableStateOf<String?>(null)
+    var autoDial by mutableStateOf(false)
+    var nextCall by mutableStateOf<Lead?>(null)
+    var checkingCall by mutableStateOf(false)
+
+    val name: String get() = (profile?.get("name") as? String).orEmpty().ifEmpty { email }
+    val role: String get() = (profile?.get("role") as? String).orEmpty()
+    val approved: Boolean
+        get() = isOwnerEmail || (role in C.APPROVED_ROLES && profile?.get("active") != false)
+    val isAdmin: Boolean get() = isOwnerEmail || (approved && role in C.ADMIN_ROLES)
+    var ownerVerified by mutableStateOf(false)
+        private set
+    private val isOwnerEmail get() = ownerVerified && email.equals(BuildConfig.ADMIN_EMAIL, ignoreCase = true)
+
+    init {
+        auth.addAuthStateListener { a ->
+            val u = a.currentUser?.uid
+            uid = u
+            email = a.currentUser?.email ?: ""
+            if (u != listeningFor) listen(u)
+        }
+    }
+
+    private fun listen(u: String?) {
+        listeningFor = u
+        regs.forEach { it.remove() }
+        regs.clear()
+        profile = null; profileLoaded = false; leads = emptyList(); leadsLoaded = false; todayCalls = emptyList()
+        if (u == null) return
+        ownerVerified = false
+        if (email.equals(BuildConfig.ADMIN_EMAIL, ignoreCase = true)) viewModelScope.launch {
+            try {
+                auth.currentUser?.reload()?.await()
+                auth.currentUser?.getIdToken(true)?.await()
+                ownerVerified = auth.currentUser?.isEmailVerified == true
+                if (ownerVerified && regs.size == 1) listenWork(u)
+            } catch (_: Exception) { }
+        }
+        regs += db.collection("users").document(u).addSnapshotListener { s, e ->
+            if (e == null) {
+                profile = s?.data
+                profileLoaded = true
+                if (approved && regs.size == 1) listenWork(u)
+            } else {
+                profileLoaded = true
+                message = "प्रोफ़ाइल लोड नहीं हुई: " + e.localizedMessage
+            }
+        }
+    }
+
+    private fun listenWork(u: String) {
+        regs += db.collection("leads").whereEqualTo("assignedTo", u).addSnapshotListener { s, e ->
+            if (e != null) { message = "लीड्स लोड नहीं हुईं: " + e.localizedMessage; return@addSnapshotListener }
+            leads = s?.documents?.map { Lead(it.id, it.data ?: emptyMap()) } ?: emptyList()
+            leadsLoaded = true
+        }
+        regs += db.collection("calllog").document(C.today() + "__" + u).addSnapshotListener { s, e ->
+            if (e != null) return@addSnapshotListener
+            @Suppress("UNCHECKED_CAST")
+            todayCalls = (s?.get("entries") as? List<*>)?.mapNotNull { it as? Map<String, Any?> } ?: emptyList()
+        }
+    }
+
+    fun login(em: String, pass: String) = viewModelScope.launch {
+        if (em.isBlank() || pass.isBlank()) { message = "ईमेल और पासवर्ड डालें"; return@launch }
+        busy = true
+        try { auth.signInWithEmailAndPassword(em.trim(), pass).await() }
+        catch (e: Exception) { message = "लॉगिन नहीं हुआ: " + e.localizedMessage }
+        busy = false
+    }
+
+    fun register(nm: String, mobile: String, em: String, pass: String) = viewModelScope.launch {
+        if (nm.isBlank() || em.isBlank() || pass.length < 6) {
+            message = "नाम, ईमेल और कम से कम 6 अक्षर का पासवर्ड डालें"; return@launch
+        }
+        busy = true
+        try {
+            val res = auth.createUserWithEmailAndPassword(em.trim(), pass).await()
+            val u = res.user?.uid ?: throw IllegalStateException("no user")
+            db.collection("users").document(u).set(
+                mapOf(
+                    "name" to nm.trim(), "mobile" to mobile.filter { it.isDigit() }.takeLast(10),
+                    "email" to em.trim(), "role" to "pending",
+                    "active" to true, "createdAt" to System.currentTimeMillis()
+                )
+            ).await()
+            try { res.user?.sendEmailVerification()?.await() } catch (_: Exception) { }
+        } catch (e: Exception) {
+            message = "रजिस्टर नहीं हुआ: " + e.localizedMessage
+        }
+        busy = false
+    }
+
+    fun logout() {
+        auth.signOut()
+        openLeadId = null; outcome = null; nextCall = null
+    }
+
+    fun lead(id: String?): Lead? = leads.firstOrNull { it.id == id }
+
+    // ---------- queue ----------
+    fun dueFollowUps(): List<Lead> {
+        val t = C.today()
+        return leads.filter { !it.isClosed && it.nextFU.isNotEmpty() && it.nextFU <= t }
+            .sortedBy { it.nextFU + it.fuTime }
+    }
+    fun fresh(): List<Lead> = leads.filter { it.attempts == 0L && !it.isClosed }.sortedBy { it.createdAt }
+    fun upcoming(): List<Lead> {
+        val t = C.today()
+        return leads.filter { !it.isClosed && it.nextFU > t }.sortedBy { it.nextFU + it.fuTime }
+    }
+    fun all(): List<Lead> = leads.sortedByDescending { it.lastCallAt }
+
+    fun nextInQueue(exclude: String?): Lead? =
+        (dueFollowUps() + fresh()).firstOrNull { it.id != exclude }
+
+    // ---------- calling ----------
+    fun call(ctx: Context, lead: Lead) {
+        nextCall = null
+        outcome = null
+        openLeadId = lead.id
+        CallHelper.startCall(ctx, lead.id, lead.mobile)
+    }
+
+    /** Called when the app comes back to the front, e.g. after a call ends. */
+    fun onResume(ctx: Context) {
+        val p = CallHelper.pending(ctx) ?: return
+        if (checkingCall) return
+        if (System.currentTimeMillis() - p.start < 2500) return
+        checkingCall = true
+        viewModelScope.launch {
+            var info: CallInfo? = null
+            repeat(6) {
+                if (info == null) {
+                    info = CallHelper.findCall(ctx, p.mobile, p.start)
+                    if (info == null) delay(1500)
+                }
+            }
+            var rec: Recording? = null
+            val talked = (info?.durationSec ?: 0L) > 0L
+            if (talked) {
+                repeat(5) {
+                    if (rec == null) {
+                        rec = CallHelper.findRecording(ctx, p.start, p.mobile)
+                        if (rec == null) delay(1500)
+                    }
+                }
+            }
+            CallHelper.clearPending(ctx)
+            val note = when {
+                info == null -> "कॉल लॉग में यह कॉल नहीं मिली — नतीजा खुद चुनें"
+                !talked -> "कॉल कनेक्ट नहीं हुई"
+                rec == null -> "कॉल ${fmtDur(info!!.durationSec)} चली · रिकॉर्डिंग फ़ाइल नहीं मिली"
+                else -> "कॉल ${fmtDur(info!!.durationSec)} चली · रिकॉर्डिंग मिली ✓"
+            }
+            openLeadId = p.leadId
+            outcome = Outcome(
+                p.leadId, if (info == null) null else talked, info?.durationSec ?: 0L,
+                rec?.uri?.toString(), rec?.name, note
+            )
+            checkingCall = false
+        }
+    }
+
+    fun saveCall(lead: Lead, f: CallForm, onDone: () -> Unit) = viewModelScope.launch {
+        val u = uid ?: return@launch
+        val d = C.disp(f.disp) ?: run { message = "कॉल का नतीजा चुनें"; return@launch }
+        busy = true
+        try {
+            val at = System.currentTimeMillis()
+            var rec: Map<String, Any>? = null
+            if (f.recLink.startsWith("https://")) rec = mapOf("url" to f.recLink)
+            val o = outcome
+            if (rec == null && o != null && o.leadId == lead.id && o.recordingUri != null) {
+                try {
+                    val ext = o.recordingName?.substringAfterLast('.', "m4a")?.take(5) ?: "m4a"
+                    val ref = FirebaseStorage.getInstance().reference
+                        .child("recordings/$u/${lead.id}_$at.$ext")
+                    ref.putFile(Uri.parse(o.recordingUri)).await()
+                    rec = mapOf("url" to ref.downloadUrl.await().toString(), "name" to (o.recordingName ?: ""))
+                } catch (e: Exception) {
+                    message = "रिकॉर्डिंग अपलोड नहीं हुई (Firebase Storage चालू है?) — कॉल बिना रिकॉर्डिंग सेव हुई"
+                }
+            }
+
+            var stage = f.stageOverride.ifEmpty { lead.stage }
+            if (f.stageOverride.isEmpty()) {
+                if (d.stage.isNotEmpty() && lead.stage !in C.ADVANCED) stage = d.stage
+                else if (f.connected && stage == "New") stage = "Contacted"
+            }
+            val closed = stage in C.CLOSED
+            val t = C.today()
+            val interest = if (f.connected) f.interest else ""
+            val durMin = Math.round(f.durationSec / 6.0) / 10.0
+
+            val entry = hashMapOf<String, Any?>(
+                "at" to at, "lead" to lead.id, "name" to lead.name, "mobile" to lead.mobile,
+                "product" to lead.product, "conn" to f.connected, "disp" to f.disp,
+                "int" to interest, "fu" to f.followUp, "rec" to (rec != null), "durSec" to f.durationSec
+            )
+            db.collection("calllog").document(t + "__" + u).set(
+                mapOf("date" to t, "agent" to u, "entries" to FieldValue.arrayUnion(entry)),
+                SetOptions.merge()
+            ).await()
+
+            val h = hashMapOf<String, Any?>(
+                "at" to at, "agent" to u, "conn" to f.connected, "disp" to f.disp, "int" to interest,
+                "remark" to f.remark, "fu" to f.followUp, "ft" to f.followUpTime,
+                "dur" to (if (f.durationSec > 0) durMin else 0), "durSec" to f.durationSec
+            )
+            if (rec != null) h["rec"] = rec
+            val upd = hashMapOf<String, Any?>(
+                "stage" to stage, "lastDisp" to f.disp, "lastCallAt" to at, "lastCallBy" to u,
+                "nextFU" to (if (closed) "" else f.followUp), "fuTime" to (if (closed) "" else f.followUpTime),
+                "attempts" to FieldValue.increment(1), "hist" to (listOf(h) + lead.hist.take(79))
+            )
+            if (stage == "Login" && lead.s("loginDate").isEmpty()) upd["loginDate"] = t
+            db.collection("leads").document(lead.id).update(upd).await()
+
+            outcome = null
+            message = "कॉल सेव हुई ✓"
+            onDone()
+            if (autoDial) nextCall = nextInQueue(lead.id)
+        } catch (e: Exception) {
+            message = "सेव नहीं हुआ: " + e.localizedMessage
+        }
+        busy = false
+    }
+
+    override fun onCleared() {
+        regs.forEach { it.remove() }
+        super.onCleared()
+    }
+
+    companion object {
+        fun fmtDur(sec: Long): String = if (sec < 60) "${sec}s" else "${sec / 60}m ${sec % 60}s"
+    }
+}
