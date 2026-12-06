@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="hi">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -57,16 +57,16 @@ main{padding:20px max(3vw,14px) 60px;max-width:1400px;margin:0 auto}
 <header class="top">
   <div class="brand"><i></i>Atharva Finvisor <span style="font-weight:400;color:#9aa0a9">CRM</span></div>
   <nav class="nav" id="nav">
-    <a href="#dashboard" data-v="dashboard">डैशबोर्ड</a>
-    <a href="#calling" data-v="calling">कॉलिंग</a>
-    <a href="#leads" data-v="leads">लीड्स व अलॉटमेंट</a>
-    <a href="#followups" data-v="followups">फॉलो-अप</a>
-    <a href="#pipeline" data-v="pipeline">लॉगिन / अप्रूवल / डिसबर्सल</a>
-    <a href="#team" data-v="team">टीम</a>
+    <a href="#dashboard" data-v="dashboard">Dashboard</a>
+    <a href="#calling" data-v="calling">Calling</a>
+    <a href="#leads" data-v="leads">Leads & allotment</a>
+    <a href="#followups" data-v="followups">Follow-up</a>
+    <a href="#pipeline" data-v="pipeline">Login / Approval / Disbursal</a>
+    <a href="#team" data-v="team">Team</a>
   </nav>
-  <div class="who"><span id="whoName">—</span><button id="whoBtn">लॉगआउट</button></div>
+  <div class="who"><span id="whoName">—</span><button id="whoBtn">Log out</button></div>
 </header>
-<div class="status" id="status">CRM लोड हो रहा है…</div>
+<div class="status" id="status">Loading CRM…</div>
 
 <style>
 .kpis{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px}
@@ -93,14 +93,14 @@ tbody tr.click{cursor:pointer}tbody tr.click:hover{background:var(--bg)}
 .lg.open{display:grid}.lg .bx{width:min(420px,100%);display:grid;gap:12px}
 </style>
 <div class="lg" id="lg"><form class="bx card" id="lgf">
-  <h2>Atharva Finvisor CRM</h2><p class="mut" id="lgm">ईमेल और पासवर्ड से लॉगिन करें</p>
-  <label class="f" id="lgnw" hidden>पूरा नाम<input id="lgn" autocomplete="name"></label>
-  <label class="f" id="lgmw" hidden>मोबाइल<input id="lgmo" inputmode="tel"></label>
-  <label class="f">ईमेल<input id="lge" type="email" autocomplete="email" required></label>
-  <label class="f">पासवर्ड<input id="lgp" type="password" autocomplete="current-password" required minlength="6"></label>
-  <button class="btn p" id="lgb" type="submit">लॉगिन</button>
-  <button class="btn" type="button" id="lgt">नए टेलीकॉलर? रजिस्टर करें</button>
-  <button class="btn" type="button" id="lgr" style="border:0;background:none;color:var(--mut)">पासवर्ड भूल गए?</button>
+  <h2>Atharva Finvisor CRM</h2><p class="mut" id="lgm">Log in with email and password</p>
+  <label class="f" id="lgnw" hidden>Full name<input id="lgn" autocomplete="name"></label>
+  <label class="f" id="lgmw" hidden>Mobile<input id="lgmo" inputmode="tel"></label>
+  <label class="f">Email<input id="lge" type="email" autocomplete="email" required></label>
+  <label class="f">Password<input id="lgp" type="password" autocomplete="current-password" required minlength="6"></label>
+  <button class="btn p" id="lgb" type="submit">Login</button>
+  <button class="btn" type="button" id="lgt">New user? Register</button>
+  <button class="btn" type="button" id="lgr" style="border:0;background:none;color:var(--mut)">Forgot password?</button>
 </form></div>
 
 <style>
@@ -140,14 +140,14 @@ const amt=n=>{n=+n||0;if(n>=1e7)return'₹'+(n/1e7).toFixed(2)+' Cr';if(n>=1e5)r
 const toast=m=>{const t=$('#toast');t.textContent=m;t.style.display='block';clearTimeout(toast.h);toast.h=setTimeout(()=>t.style.display='none',3200)};
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 
-const PRODUCTS=['PL - पर्सनल लोन','BL - बिज़नेस लोन','LAP','HL - होम लोन','CA लोन','DL - डॉक्टर लोन','Car Loan','Flexi OD / DOD','Working Capital','MSME / CGTMSE','Other'];
+const PRODUCTS=['PL - Personal Loan','BL - Business Loan','LAP','HL - Home Loan','CA Loan','DL - Doctor Loan','Car Loan','Flexi OD / DOD','Working Capital','MSME / CGTMSE','Other'];
 const pshort=p=>String(p||'').split(' - ')[0];
-const STAGES=[['New','नई'],['Contacted','कॉन्टैक्टेड'],['Interested','इंटरेस्टेड'],['Follow-up','फॉलो-अप'],['Docs Pending','डॉक्यूमेंट बाकी'],['Login','लॉगिन'],['Approved','अप्रूव्ड'],['Disbursed','डिसबर्स्ड'],['Rejected','रिजेक्ट'],['Not Interested','इंटरेस्ट नहीं'],['Not Eligible','एलिजिबल नहीं'],['Dead','डेड / गलत नंबर']];
+const STAGES=[['New','New'],['Contacted','Contacted'],['Interested','Interested'],['Follow-up','Follow-up'],['Docs Pending','Documents pending'],['Login','Login'],['Approved','Approved'],['Disbursed','Disbursed'],['Rejected','Rejected'],['Not Interested','Not interested'],['Not Eligible','Not eligible'],['Dead','Dead / wrong number']];
 const SL=Object.fromEntries(STAGES);
 const CLOSED=['Disbursed','Rejected','Not Interested','Not Eligible','Dead'];
 const ADV=['Login','Approved','Disbursed'];
 // [key, label, connected, stage, needsFollowUp]
-const DISPS=[['Interested','इंटरेस्टेड',1,'Interested',1],['Call Back','कॉल बैक / फॉलो-अप',1,'Follow-up',1],['Docs Pending','डॉक्यूमेंट बाकी',1,'Docs Pending',1],['Not Interested','इंटरेस्ट नहीं',1,'Not Interested',0],['Not Eligible','एलिजिबल नहीं',1,'Not Eligible',0],['Already Taken','लोन ले चुका',1,'Not Interested',0],['DND','DND / कॉल मत करो',1,'Dead',0],['Ringing','रिंग - नहीं उठाया',0,'',1],['Busy','बिज़ी / कट किया',0,'',1],['Switched Off','स्विच ऑफ',0,'',1],['Not Reachable','नॉट रीचेबल',0,'',1],['Wrong Number','गलत नंबर',0,'Dead',0]];
+const DISPS=[['Interested','Interested',1,'Interested',1],['Call Back','Call back / follow-up',1,'Follow-up',1],['Docs Pending','Documents pending',1,'Docs Pending',1],['Not Interested','Not interested',1,'Not Interested',0],['Not Eligible','Not eligible',1,'Not Eligible',0],['Already Taken','Already took loan',1,'Not Interested',0],['DND','DND / do not call',1,'Dead',0],['Ringing','Ringing - not picked',0,'',1],['Busy','Busy / cut the call',0,'',1],['Switched Off','Switched off',0,'',1],['Not Reachable','Not reachable',0,'',1],['Wrong Number','Wrong number',0,'Dead',0]];
 const DL=Object.fromEntries(DISPS.map(d=>[d[0],d]));
 const BANKS=['HDFC','ICICI','Axis','Kotak','IDFC First','Bajaj Finserv','Tata Capital','Aditya Birla','L&T Finance','Godrej Capital','Poonawalla','Piramal','Central Bank of India','IndusInd','LIC HFL','Chola','Aadhar HFL','AU SFB','SMFG India Credit','Other'];
 const ADMIN_EMAIL='atharvafinvisor@gmail.com';
@@ -156,7 +156,7 @@ const ROLES=['Admin','Team Leader','Telecaller','Sub-DSA','pending'];
 const S={db:null,assets:null,owner:false,leads:[],logs:[],team:[],me:null,loaded:{leads:0,logs:0,team:0},view:'dashboard',range:'today',sel:new Set(),f:{q:'',stage:'',prod:'',agent:'',limit:100},q:{tab:'fu',agent:''},fu:{agent:'',tab:'due'},pp:{stage:'Login'},open:null,cf:{}};
 
 const member=id=>S.team.find(m=>m.id===id);
-const mname=id=>member(id)?.name||(id?'—':'असाइन नहीं');
+const mname=id=>member(id)?.name||(id?'—':'Unassigned');
 const meM=()=>member(S.me);
 const isAdmin=()=>S.owner||(meM()?.active!==false&&['Admin','Team Leader'].includes(meM()?.role));
 const approved=()=>S.owner||(meM()?.active!==false&&['Admin','Team Leader','Telecaller','Sub-DSA'].includes(meM()?.role));
@@ -170,8 +170,8 @@ const inR=(s,[a,b])=>s&&s.slice(0,10)>=a&&s.slice(0,10)<=b;
 /* ---------- status / who ---------- */
 function setStatus(){const el=$('#status');
   if(!S.db){el.style.display='block';return}
-  if(!S.loaded.leads||!S.loaded.team){el.style.display='block';el.textContent='डेटा लोड हो रहा है…';return}
-  if(!approved()){el.style.display='block';el.textContent=meM()?.active===false?'आपका अकाउंट बंद है — Admin से बात करें।':'आपका अकाउंट Admin की मंज़ूरी का इंतज़ार कर रहा है। मंज़ूरी के बाद पेज रीफ़्रेश करें।';return}
+  if(!S.loaded.leads||!S.loaded.team){el.style.display='block';el.textContent='Loading data…';return}
+  if(!approved()){el.style.display='block';el.textContent=meM()?.active===false?'Your account is deactivated — please contact the Admin.':'Your account is waiting for Admin approval. Refresh the page once approved.';return}
   el.style.display='none'}
 function renderWho(){$('#whoName').textContent=meM()?meM().name+' · '+meM().role:(S.email||'');setStatus()}
 $('#whoBtn').onclick=()=>{firebase.auth().signOut().then(()=>location.reload())};
@@ -185,18 +185,18 @@ function route(){const h=location.hash.slice(1);S.view=VIEWS.includes(h)?h:'dash
 window.addEventListener('hashchange',route);
 function render(shell){const v=V[S.view];if(shell)$('#main').innerHTML=v.shell();v.body();}
 const pills=(arr,cur,attr)=>arr.map(([k,l])=>`<button class="chip${k===cur?' on':''}" ${attr}="${esc(k)}">${esc(l)}</button>`).join('');
-function bars(rows,cls){const mx=Math.max(1,...rows.map(r=>r[1]));return rows.length?`<div class="bars">${rows.map(([l,n,x])=>`<div class="b ${cls||''}"><span>${esc(l)}</span><span class="t"><i style="width:${n/mx*100}%"></i></span><span class="num">${esc(x??n)}</span></div>`).join('')}</div>`:'<div class="empty">अभी कोई डेटा नहीं</div>'}
-const stageTag=s=>{const c=s==='Disbursed'?'var(--ok)':s==='Approved'?'var(--ok)':s==='Login'?'var(--acc)':CLOSED.includes(s)?'var(--bad)':s==='New'?'var(--mut)':'var(--ink)';return`<span class="tag" style="color:${c}">${esc(SL[s]||s||'नई')}</span>`};
+function bars(rows,cls){const mx=Math.max(1,...rows.map(r=>r[1]));return rows.length?`<div class="bars">${rows.map(([l,n,x])=>`<div class="b ${cls||''}"><span>${esc(l)}</span><span class="t"><i style="width:${n/mx*100}%"></i></span><span class="num">${esc(x??n)}</span></div>`).join('')}</div>`:'<div class="empty">No data yet</div>'}
+const stageTag=s=>{const c=s==='Disbursed'?'var(--ok)':s==='Approved'?'var(--ok)':s==='Login'?'var(--acc)':CLOSED.includes(s)?'var(--bad)':s==='New'?'var(--mut)':'var(--ink)';return`<span class="tag" style="color:${c}">${esc(SL[s]||s||'New')}</span>`};
 
 const V={};
 /* ---------- dashboard ---------- */
-V.dashboard={shell:()=>`<div class="vh"><div><h2>आज की रीडिंग</h2><div class="mut" id="dsub"></div></div>
-  <div class="row" id="rng">${pills([['today','आज'],['yest','कल'],['week','7 दिन'],['month','इस महीने']],S.range,'data-r')}</div></div>
+V.dashboard={shell:()=>`<div class="vh"><div><h2>Today's numbers</h2><div class="mut" id="dsub"></div></div>
+  <div class="row" id="rng">${pills([['today','Today'],['yest','Yesterday'],['week','7 days'],['month','This month']],S.range,'data-r')}</div></div>
   <div class="kpis" id="kp"></div>
-  <div class="cols"><div class="card"><h3>टेलीकॉलर-वाइज़ परफॉर्मेंस</h3><div class="scroll" id="agt" style="margin-top:8px"></div></div>
-  <div class="card"><h3>कॉल का नतीजा (डिस्पोज़िशन)</h3><div id="dsp" style="margin-top:10px"></div></div>
-  <div class="card"><h3>लीड पाइपलाइन — अभी की स्थिति</h3><div id="fun" style="margin-top:10px"></div></div>
-  <div class="card"><h3>प्रोडक्ट-वाइज़</h3><div class="scroll" id="prd" style="margin-top:8px"></div></div></div>`,
+  <div class="cols"><div class="card"><h3>Telecaller-wise performance</h3><div class="scroll" id="agt" style="margin-top:8px"></div></div>
+  <div class="card"><h3>Call outcome (disposition)</h3><div id="dsp" style="margin-top:10px"></div></div>
+  <div class="card"><h3>Lead pipeline — current status</h3><div id="fun" style="margin-top:10px"></div></div>
+  <div class="card"><h3>Product-wise</h3><div class="scroll" id="prd" style="margin-top:8px"></div></div></div>`,
  body(){
   document.querySelectorAll('#rng [data-r]').forEach(b=>b.onclick=()=>{S.range=b.dataset.r;render(true)});
   const R=rangeOf(S.range),t=today(),C=calls().filter(c=>inR(c.date,R)),L=S.leads;
@@ -207,55 +207,55 @@ V.dashboard={shell:()=>`<div class="vh"><div><h2>आज की रीडिं�
   const lg=L.filter(l=>inR(l.loginDate,R)),ap=L.filter(l=>inR(l.apprDate,R)),ds=L.filter(l=>inR(l.disbDate,R));
   const sum=(a,f)=>a.reduce((s,l)=>s+(+l[f]||0),0);
   const un=L.filter(l=>!l.assignedTo&&!CLOSED.includes(l.stage)).length;
-  $('#kp').innerHTML=[['कुल कॉल',C.length,''],['कनेक्टेड',conn,C.length?Math.round(conn/C.length*100)+'% कनेक्ट रेट':''],['इंटरेस्टेड',intr,'इस अवधि में'],['आज के फॉलो-अप',fuT,fuO+' ओवरड्यू',fuO>0],['लॉगिन',lg.length,amt(sum(lg,'loginAmt'))],['अप्रूवल',ap.length,amt(sum(ap,'apprAmt'))],['डिसबर्सल',ds.length,amt(sum(ds,'disbAmt')),1],['बिना अलॉट लीड्स',un,'कुल लीड्स '+L.length,un>0]]
+  $('#kp').innerHTML=[['Total calls',C.length,''],['Connected',conn,C.length?Math.round(conn/C.length*100)+'% connect rate':''],['Interested',intr,'in this period'],['Follow-ups today',fuT,fuO+' overdue',fuO>0],['Login',lg.length,amt(sum(lg,'loginAmt'))],['Approval',ap.length,amt(sum(ap,'apprAmt'))],['Disbursal',ds.length,amt(sum(ds,'disbAmt')),1],['Unassigned leads',un,'Total leads '+L.length,un>0]]
    .map(([a,b,c,h])=>`<div class="kpi${h?' hot':''}"><small>${esc(a)}</small><b>${esc(b)}</b><small>${esc(c)}</small></div>`).join('');
   const ag=callers();
-  $('#agt').innerHTML=ag.length?`<table class="stack"><thead><tr><th>नाम</th><th class="r">कॉल</th><th class="r">कनेक्ट</th><th class="r">इंटरेस्टेड</th><th class="r">फॉलो-अप ड्यू</th><th class="r">लॉगिन</th><th class="r">अप्रूवल</th><th class="r">डिसबर्सल</th><th class="r">कुल लीड्स</th></tr></thead><tbody>${ag.map(m=>{const c=C.filter(x=>x.agent===m.id),my=L.filter(l=>l.assignedTo===m.id);return`<tr><td>${esc(m.name)}</td><td class="r num">${c.length}</td><td class="r num">${c.filter(x=>x.conn).length}</td><td class="r num">${c.filter(x=>x.disp==='Interested'||x.int==='yes').length}</td><td class="r num">${my.filter(l=>!CLOSED.includes(l.stage)&&l.nextFU&&l.nextFU<=t).length}</td><td class="r num">${my.filter(l=>inR(l.loginDate,R)).length}</td><td class="r num">${my.filter(l=>inR(l.apprDate,R)).length}</td><td class="r num">${esc(amt(sum(my.filter(l=>inR(l.disbDate,R)),'disbAmt')))}</td><td class="r num">${my.length}</td></tr>`}).join('')}</tbody></table>`:'<div class="empty">टीम टैब में टेलीकॉलर जोड़ें</div>';
+  $('#agt').innerHTML=ag.length?`<table class="stack"><thead><tr><th>Name</th><th class="r">Calls</th><th class="r">Connected</th><th class="r">Interested</th><th class="r">Follow-ups due</th><th class="r">Login</th><th class="r">Approval</th><th class="r">Disbursal</th><th class="r">Total leads</th></tr></thead><tbody>${ag.map(m=>{const c=C.filter(x=>x.agent===m.id),my=L.filter(l=>l.assignedTo===m.id);return`<tr><td>${esc(m.name)}</td><td class="r num">${c.length}</td><td class="r num">${c.filter(x=>x.conn).length}</td><td class="r num">${c.filter(x=>x.disp==='Interested'||x.int==='yes').length}</td><td class="r num">${my.filter(l=>!CLOSED.includes(l.stage)&&l.nextFU&&l.nextFU<=t).length}</td><td class="r num">${my.filter(l=>inR(l.loginDate,R)).length}</td><td class="r num">${my.filter(l=>inR(l.apprDate,R)).length}</td><td class="r num">${esc(amt(sum(my.filter(l=>inR(l.disbDate,R)),'disbAmt')))}</td><td class="r num">${my.length}</td></tr>`}).join('')}</tbody></table>`:'<div class="empty">Add telecallers in the Team tab</div>';
   $('#dsp').innerHTML=bars(DISPS.map(d=>[d[1],C.filter(c=>c.disp===d[0]).length]).filter(r=>r[1]),'a');
   $('#fun').innerHTML=bars(STAGES.map(([k,l])=>[l,L.filter(x=>(x.stage||'New')===k).length]).filter(r=>r[1]));
   const ps=PRODUCTS.map(p=>{const a=L.filter(l=>l.product===p);return[p,a.length,a.filter(l=>inR(l.loginDate,R)).length,sum(a.filter(l=>inR(l.disbDate,R)),'disbAmt')]}).filter(r=>r[1]);
-  $('#prd').innerHTML=ps.length?`<table><thead><tr><th>प्रोडक्ट</th><th class="r">लीड्स</th><th class="r">लॉगिन</th><th class="r">डिसबर्सल</th></tr></thead><tbody>${ps.map(r=>`<tr><td>${esc(r[0])}</td><td class="r num">${r[1]}</td><td class="r num">${r[2]}</td><td class="r num">${esc(amt(r[3]))}</td></tr>`).join('')}</tbody></table>`:'<div class="empty">लीड्स टैब से डेटा इम्पोर्ट करें</div>';
+  $('#prd').innerHTML=ps.length?`<table><thead><tr><th>Product</th><th class="r">leads</th><th class="r">Login</th><th class="r">Disbursal</th></tr></thead><tbody>${ps.map(r=>`<tr><td>${esc(r[0])}</td><td class="r num">${r[1]}</td><td class="r num">${r[2]}</td><td class="r num">${esc(amt(r[3]))}</td></tr>`).join('')}</tbody></table>`:'<div class="empty">Import data from the Leads tab</div>';
  }};
 
 /* ---------- calling queue ---------- */
-V.calling={shell:()=>`<div class="vh"><div><h2>मेरी कॉलिंग लिस्ट</h2><div class="mut">लीड पर क्लिक करें → कॉल करें → नतीजा व रिकॉर्डिंग दर्ज करें</div></div>
-  <div class="row">${isAdmin()?`<select id="qa" style="width:auto">${mopts(S.q.agent||S.me,'')}</select>`:''}<button class="btn p" id="nxt">अगली लीड खोलें →</button></div></div>
+V.calling={shell:()=>`<div class="vh"><div><h2>My calling list</h2><div class="mut">Click a lead → call → record the outcome and recording</div></div>
+  <div class="row">${isAdmin()?`<select id="qa" style="width:auto">${mopts(S.q.agent||S.me,'')}</select>`:''}<button class="btn p" id="nxt">Open next lead →</button></div></div>
   <div class="row" id="qt" style="margin-bottom:12px"></div><div class="card" style="padding:6px 10px" id="ql"></div>`,
  body(){
   const ag=isAdmin()?(S.q.agent||S.me):S.me,t=today();
   if($('#qa'))$('#qa').onchange=e=>{S.q.agent=e.target.value;render(false)};
   const mine=S.leads.filter(l=>l.assignedTo===ag);
-  const sets={fu:['आज / ओवरड्यू फॉलो-अप',mine.filter(l=>!CLOSED.includes(l.stage)&&l.nextFU&&l.nextFU<=t).sort((a,b)=>(a.nextFU+(a.fuTime||'')).localeCompare(b.nextFU+(b.fuTime||'')))],
-   nw:['नई (कॉल नहीं हुई)',mine.filter(l=>!l.attempts&&!CLOSED.includes(l.stage)).sort((a,b)=>(a.createdAt||0)-(b.createdAt||0))],
-   up:['आगे के फॉलो-अप',mine.filter(l=>!CLOSED.includes(l.stage)&&l.nextFU>t).sort((a,b)=>a.nextFU.localeCompare(b.nextFU))],
-   all:['सभी मेरी लीड्स',mine.slice().sort((a,b)=>(b.lastCallAt||0)-(a.lastCallAt||0))]};
+  const sets={fu:['Today / overdue follow-ups',mine.filter(l=>!CLOSED.includes(l.stage)&&l.nextFU&&l.nextFU<=t).sort((a,b)=>(a.nextFU+(a.fuTime||'')).localeCompare(b.nextFU+(b.fuTime||'')))],
+   nw:['New (not called)',mine.filter(l=>!l.attempts&&!CLOSED.includes(l.stage)).sort((a,b)=>(a.createdAt||0)-(b.createdAt||0))],
+   up:['Upcoming follow-ups',mine.filter(l=>!CLOSED.includes(l.stage)&&l.nextFU>t).sort((a,b)=>a.nextFU.localeCompare(b.nextFU))],
+   all:['All my leads',mine.slice().sort((a,b)=>(b.lastCallAt||0)-(a.lastCallAt||0))]};
   $('#qt').innerHTML=Object.entries(sets).map(([k,[l,a]])=>`<button class="chip${k===S.q.tab?' on':''}" data-q="${k}">${esc(l)} <b class="num">${a.length}</b></button>`).join('');
   $('#qt').querySelectorAll('[data-q]').forEach(b=>b.onclick=()=>{S.q.tab=b.dataset.q;render(false)});
   const list=sets[S.q.tab][1];
-  $('#nxt').onclick=()=>{const n=list.find(l=>l.id!==S.open)||list[0];n?openLead(n.id):toast('इस लिस्ट में कोई लीड नहीं')};
-  $('#ql').innerHTML=!ag?'<div class="empty">ऊपर "यूज़र बदलें" से अपना नाम चुनें</div>':list.length?leadTable(list.slice(0,300),false):'<div class="empty">इस लिस्ट में कोई लीड नहीं 🎯 — दूसरा टैब देखें</div>';
+  $('#nxt').onclick=()=>{const n=list.find(l=>l.id!==S.open)||list[0];n?openLead(n.id):toast('No leads in this list')};
+  $('#ql').innerHTML=!ag?'<div class="empty">Choose a telecaller above</div>':list.length?leadTable(list.slice(0,300),false):'<div class="empty">No leads in this list 🎯 — check another tab</div>';
   bindRows('#ql');
  }};
 function leadTable(list,sel){
-  return`<div class="scroll"><table class="stack"><thead><tr>${sel?'<th><input type="checkbox" id="selAll" style="width:20px;min-height:20px"></th>':''}<th>कस्टमर</th><th>प्रोडक्ट</th><th>शहर</th><th class="r">राशि</th><th>टेलीकॉलर</th><th>स्टेज</th><th>आख़िरी कॉल</th><th>फॉलो-अप</th></tr></thead><tbody>${list.map(l=>{const od=l.nextFU&&l.nextFU<today()&&!CLOSED.includes(l.stage);return`<tr class="click" data-id="${esc(l.id)}">${sel?`<td><input type="checkbox" data-sel="${esc(l.id)}" ${S.sel.has(l.id)?'checked':''} style="width:20px;min-height:20px"></td>`:''}<td><b>${esc(l.name||'—')}</b><div class="mut num">${esc(l.mobile)}</div></td><td>${esc(pshort(l.product))}</td><td>${esc(l.city)}</td><td class="r num">${l.amount?esc(amt(l.amount)):''}</td><td>${esc(mname(l.assignedTo))}</td><td>${stageTag(l.stage)}</td><td>${l.lastDisp?esc(DL[l.lastDisp]?.[1]||l.lastDisp):''}<div class="mut">${esc(ft(l.lastCallAt))}</div></td><td class="num" style="${od?'color:var(--bad);font-weight:600':''}">${esc(fd(l.nextFU))} ${esc(l.fuTime||'')}</td></tr>`}).join('')}</tbody></table></div>`}
+  return`<div class="scroll"><table class="stack"><thead><tr>${sel?'<th><input type="checkbox" id="selAll" style="width:20px;min-height:20px"></th>':''}<th>Customer</th><th>Product</th><th>City</th><th class="r">Amount</th><th>Telecaller</th><th>Stage</th><th>Last call</th><th>Follow-up</th></tr></thead><tbody>${list.map(l=>{const od=l.nextFU&&l.nextFU<today()&&!CLOSED.includes(l.stage);return`<tr class="click" data-id="${esc(l.id)}">${sel?`<td><input type="checkbox" data-sel="${esc(l.id)}" ${S.sel.has(l.id)?'checked':''} style="width:20px;min-height:20px"></td>`:''}<td><b>${esc(l.name||'—')}</b><div class="mut num">${esc(l.mobile)}</div></td><td>${esc(pshort(l.product))}</td><td>${esc(l.city)}</td><td class="r num">${l.amount?esc(amt(l.amount)):''}</td><td>${esc(mname(l.assignedTo))}</td><td>${stageTag(l.stage)}</td><td>${l.lastDisp?esc(DL[l.lastDisp]?.[1]||l.lastDisp):''}<div class="mut">${esc(ft(l.lastCallAt))}</div></td><td class="num" style="${od?'color:var(--bad);font-weight:600':''}">${esc(fd(l.nextFU))} ${esc(l.fuTime||'')}</td></tr>`}).join('')}</tbody></table></div>`}
 function bindRows(root){document.querySelectorAll(root+' tr[data-id]').forEach(tr=>tr.onclick=e=>{if(e.target.closest('input'))return;openLead(tr.dataset.id)})}
 
 /* ---------- leads & allocation ---------- */
-V.leads={shell:()=>`<div class="vh"><div><h2>लीड्स व डेटा अलॉटमेंट</h2><div class="mut" id="lsub"></div></div>
-  <div class="row">${isAdmin()?'<button class="btn k" id="imp">डेटा इम्पोर्ट</button><button class="btn" id="auto">ऑटो अलॉट</button>':''}${isAdmin()?'<button class="btn" id="add">+ नई लीड</button>':''}<button class="btn" id="csv">CSV कॉपी</button></div></div>
-  <div class="row" style="margin-bottom:10px"><input id="lq" placeholder="नाम / मोबाइल / शहर से खोजें" style="flex:2 1 220px" value="${esc(S.f.q)}">
-  <select id="ls" style="flex:1 1 150px">${opts(STAGES,S.f.stage,'सभी स्टेज')}</select>
-  <select id="lp" style="flex:1 1 150px">${opts(PRODUCTS,S.f.prod,'सभी प्रोडक्ट')}</select>
-  ${isAdmin()?`<select id="la" style="flex:1 1 150px">${opts([['__none','असाइन नहीं'],...S.team.map(m=>[m.id,m.name])],S.f.agent,'सभी टेलीकॉलर')}</select>`:''}</div>
-  ${isAdmin()?`<div class="card row" id="bulk" style="margin-bottom:10px;padding:10px;display:none"><b id="bn"></b><span class="mut">चुनी लीड्स को असाइन करें →</span><select id="ba" style="width:auto">${mopts('','टेलीकॉलर चुनें')}</select><button class="btn p s" id="bgo">असाइन करें</button><button class="btn s" id="bun">अनअसाइन</button><button class="btn s" id="bclr">चयन हटाएँ</button></div>`:''}
+V.leads={shell:()=>`<div class="vh"><div><h2>Leads & data allotment</h2><div class="mut" id="lsub"></div></div>
+  <div class="row">${isAdmin()?'<button class="btn k" id="imp">Import data</button><button class="btn" id="auto">Auto allot</button>':''}${isAdmin()?'<button class="btn" id="add">+ New lead</button>':''}<button class="btn" id="csv">Copy CSV</button></div></div>
+  <div class="row" style="margin-bottom:10px"><input id="lq" placeholder="Search by name / mobile / city" style="flex:2 1 220px" value="${esc(S.f.q)}">
+  <select id="ls" style="flex:1 1 150px">${opts(STAGES,S.f.stage,'All stages')}</select>
+  <select id="lp" style="flex:1 1 150px">${opts(PRODUCTS,S.f.prod,'All products')}</select>
+  ${isAdmin()?`<select id="la" style="flex:1 1 150px">${opts([['__none','Unassigned'],...S.team.map(m=>[m.id,m.name])],S.f.agent,'All telecallers')}</select>`:''}</div>
+  ${isAdmin()?`<div class="card row" id="bulk" style="margin-bottom:10px;padding:10px;display:none"><b id="bn"></b><span class="mut">Assign selected leads →</span><select id="ba" style="width:auto">${mopts('','Choose telecaller')}</select><button class="btn p s" id="bgo">Assign</button><button class="btn s" id="bun">Unassign</button><button class="btn s" id="bclr">Clear selection</button></div>`:''}
   <div class="card" style="padding:6px 10px" id="ll"></div>`,
  body(){
   const f=S.f,q=f.q.toLowerCase();
   let list=S.leads.filter(l=>(isAdmin()||l.assignedTo===S.me)&&(!q||[l.name,l.mobile,l.city].join(' ').toLowerCase().includes(q))&&(!f.stage||(l.stage||'New')===f.stage)&&(!f.prod||l.product===f.prod)&&(!f.agent||(f.agent==='__none'?!l.assignedTo:l.assignedTo===f.agent)));
   list.sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));
   S.flist=list;
-  $('#lsub').textContent=list.length+' लीड्स'+(list.length>f.limit?' · पहली '+f.limit+' दिख रही हैं':'');
-  $('#ll').innerHTML=list.length?leadTable(list.slice(0,f.limit),isAdmin())+(list.length>f.limit?'<div class="row" style="justify-content:center;padding:10px"><button class="btn" id="more">और दिखाएँ</button></div>':''):'<div class="empty">कोई लीड नहीं। "डेटा इम्पोर्ट" से Excel की लिस्ट पेस्ट करें या "+ नई लीड" जोड़ें।</div>';
+  $('#lsub').textContent=list.length+' leads'+(list.length>f.limit?' · showing first '+f.limit:'');
+  $('#ll').innerHTML=list.length?leadTable(list.slice(0,f.limit),isAdmin())+(list.length>f.limit?'<div class="row" style="justify-content:center;padding:10px"><button class="btn" id="more">Show more</button></div>':''):'<div class="empty">No leads. Use "Import data" to add an Excel list, or "+ New lead".</div>';
   bindRows('#ll');
   const fl=()=>{S.f.limit=100;render(false)};
   $('#lq').oninput=e=>{S.f.q=e.target.value;clearTimeout(V.lt);V.lt=setTimeout(fl,200)};
@@ -265,52 +265,52 @@ V.leads={shell:()=>`<div class="vh"><div><h2>लीड्स व डेटा �
   if($('#add'))$('#add').onclick=()=>leadForm();
   $('#csv').onclick=()=>{const h=['Name','Mobile','City','Product','Amount','Source','Telecaller','Stage','Last Disposition','Next Follow-up','Bank','Login Amt','Approved Amt','Disbursed Amt'];
    const rows=list.map(l=>[l.name,l.mobile,l.city,l.product,l.amount,l.source,mname(l.assignedTo),l.stage,l.lastDisp,l.nextFU,l.bank,l.loginAmt,l.apprAmt,l.disbAmt].map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(','));
-   navigator.clipboard.writeText([h.join(','),...rows].join('\n')).then(()=>toast(list.length+' लीड्स कॉपी हुईं — Excel में पेस्ट करें'),()=>toast('कॉपी नहीं हो पाया'))};
+   navigator.clipboard.writeText([h.join(','),...rows].join('\n')).then(()=>toast(list.length+' leads copied — paste into Excel'),()=>toast('Could not copy'))};
   if(!isAdmin())return;
   $('#imp').onclick=importForm;$('#auto').onclick=autoForm;
-  const upd=()=>{const n=S.sel.size;$('#bulk').style.display=n?'flex':'none';$('#bn').textContent=n+' चुनी गईं'};upd();
+  const upd=()=>{const n=S.sel.size;$('#bulk').style.display=n?'flex':'none';$('#bn').textContent=n+' selected'};upd();
   document.querySelectorAll('#ll [data-sel]').forEach(c=>c.onchange=()=>{c.checked?S.sel.add(c.dataset.sel):S.sel.delete(c.dataset.sel);upd()});
   if($('#selAll'))$('#selAll').onchange=e=>{list.slice(0,f.limit).forEach(l=>e.target.checked?S.sel.add(l.id):S.sel.delete(l.id));render(false)};
   $('#bclr').onclick=()=>{S.sel.clear();render(false)};
-  $('#bgo').onclick=()=>{const a=$('#ba').value;if(!a)return toast('टेलीकॉलर चुनें');assign([...S.sel],()=>a)};
+  $('#bgo').onclick=()=>{const a=$('#ba').value;if(!a)return toast('Choose telecaller');assign([...S.sel],()=>a)};
   $('#bun').onclick=()=>assign([...S.sel],()=>'');
  }};
 async function assign(ids,pick){
   if(!ids.length)return;let n=0;const moved=ids.filter((id,i)=>{const l=S.leads.find(x=>x.id===id);return l&&l.assignedTo&&l.assignedTo!==pick(i)}).length;
-  for(const id of ids){const to=pick(n);try{await S.db.doc('leads/'+id).update({assignedTo:to,assignedAt:Date.now()});n++;$('#status').style.display='block';$('#status').textContent='अलॉट हो रहा है… '+n+'/'+ids.length}catch(e){toast('कुछ लीड्स अलॉट नहीं हुईं: '+(e.message||e.code));break}}
-  S.sel.clear();setStatus();toast(n+' लीड्स अलॉट हो गईं'+(moved?' ('+moved+' दूसरे टेलीकॉलर से हटाकर)':'')+' — एक लीड एक ही व्यक्ति के पास रहती है');render(false)}
+  for(const id of ids){const to=pick(n);try{await S.db.doc('leads/'+id).update({assignedTo:to,assignedAt:Date.now()});n++;$('#status').style.display='block';$('#status').textContent='Allotting… '+n+'/'+ids.length}catch(e){toast('Some leads were not allotted: '+(e.message||e.code));break}}
+  S.sel.clear();setStatus();toast(n+' leads allotted'+(moved?' ('+moved+' moved from another telecaller)':'')+' — a lead stays with one person only');render(false)}
 function autoForm(){
   const un=(S.flist||S.leads).filter(l=>!l.assignedTo&&!CLOSED.includes(l.stage));
   const cs=S.team.filter(m=>m.active!==false&&m.role==='Telecaller');
-  modal(`<h2>ऑटो अलॉटमेंट</h2><p class="mut">अभी के फ़िल्टर में <b>${un.length}</b> बिना-असाइन लीड्स हैं। इन्हें चुने गए टेलीकॉलर्स में बराबर (राउंड-रॉबिन) बाँटा जाएगा।</p>
-   <div class="grid" style="margin:12px 0">${(cs.length?cs:S.team.filter(m=>m.active!==false)).map(m=>`<label class="row"><input type="checkbox" data-ac="${esc(m.id)}" checked style="width:20px;min-height:20px"> ${esc(m.name)} <span class="mut">· ${esc(m.role)} · अभी ${S.leads.filter(l=>l.assignedTo===m.id&&!CLOSED.includes(l.stage)).length} खुली लीड्स</span></label>`).join('')||'<div class="empty">टीम में कोई नहीं</div>'}</div>
-   <label class="f">हर टेलीकॉलर को अधिकतम लीड्स (खाली = सब बाँट दो)<input id="acx" type="number" min="1" inputmode="numeric"></label>
-   <div class="row" style="margin-top:14px"><button class="btn p" id="acgo">बाँटें</button><button class="btn" data-mclose>रद्द</button></div>`);
-  $('#acgo').onclick=()=>{const ids=[...document.querySelectorAll('[data-ac]:checked')].map(c=>c.dataset.ac);if(!ids.length)return toast('कम से कम एक टेलीकॉलर चुनें');
+  modal(`<h2>Auto allotment</h2><p class="mut">The current filter has <b>${un.length}</b> unassigned leads. They will be shared equally (round-robin) among the selected telecallers.</p>
+   <div class="grid" style="margin:12px 0">${(cs.length?cs:S.team.filter(m=>m.active!==false)).map(m=>`<label class="row"><input type="checkbox" data-ac="${esc(m.id)}" checked style="width:20px;min-height:20px"> ${esc(m.name)} <span class="mut">· ${esc(m.role)} · ${S.leads.filter(l=>l.assignedTo===m.id&&!CLOSED.includes(l.stage)).length} Open leads</span></label>`).join('')||'<div class="empty">No team members</div>'}</div>
+   <label class="f">Max leads per telecaller (blank = share all)<input id="acx" type="number" min="1" inputmode="numeric"></label>
+   <div class="row" style="margin-top:14px"><button class="btn p" id="acgo">Distribute</button><button class="btn" data-mclose>Cancel</button></div>`);
+  $('#acgo').onclick=()=>{const ids=[...document.querySelectorAll('[data-ac]:checked')].map(c=>c.dataset.ac);if(!ids.length)return toast('Select at least one telecaller');
    const mx=+$('#acx').value||Infinity;const take=un.slice(0,Math.min(un.length,mx*ids.length));closeModal();assign(take.map(l=>l.id),i=>ids[i%ids.length])};
 }
 function normMob(s){const d=String(s||'').replace(/\D/g,'');return d.length>10?d.slice(-10):d}
 function importForm(){
-  modal(`<h2>डेटा इम्पोर्ट</h2><p class="mut">Excel/Google Sheet से <b>हेडिंग वाली लाइन समेत</b> डेटा कॉपी करके यहाँ पेस्ट करें — Mobile, First Name, Last Name, Sourcing Branch/City, Product, Amount जैसी हेडिंग अपने-आप पहचानी जाती हैं (सिर्फ़ मोबाइल ज़रूरी है)। एक जैसे मोबाइल नंबर दोबारा नहीं जुड़ेंगे। एक बार में 2,000 तक लीड्स डालें।</p>
-   <label class="f">Excel / CSV फ़ाइल चुनें (या नीचे पेस्ट करें)<input type="file" id="ifile" accept=".xlsx,.xls,.csv,.tsv,.txt"></label>
+  modal(`<h2>Import data</h2><p class="mut">Choose an Excel/CSV file, or copy data from Excel/Google Sheets <b>including the heading row</b> and paste it below. Headings like Mobile, First Name, Last Name, Sourcing Branch/City, Product and Amount are detected automatically (only Mobile is required). Numbers already in the CRM are skipped. Add up to 2,000 leads at a time.</p>
+   <label class="f">Choose an Excel / CSV file (or paste below)<input type="file" id="ifile" accept=".xlsx,.xls,.csv,.tsv,.txt"></label>
    <textarea id="ita" style="min-height:180px" placeholder="Rahul Verma	9826012345	Indore	PL	500000	Facebook"></textarea>
-   <div class="f2" style="margin-top:10px"><label class="f">डिफ़ॉल्ट प्रोडक्ट<select id="ip">${opts(PRODUCTS,'','फ़ाइल से')}</select></label><label class="f">सोर्स / डेटा का नाम<input id="is" placeholder="जैसे: Dec Campaign Data"></label>
-   <label class="f">अलॉटमेंट<select id="iall"><option value="">बाद में अलॉट करूँगा</option><option value="rr">टेलीकॉलर्स में बराबर बाँटें</option>${S.team.filter(m=>m.active!==false).map(m=>`<option value="${esc(m.id)}">सब ${esc(m.name)} को</option>`).join('')}</select></label></div>
+   <div class="f2" style="margin-top:10px"><label class="f">Default product<select id="ip">${opts(PRODUCTS,'','From file')}</select></label><label class="f">Source / data name<input id="is" placeholder="e.g. Dec Campaign Data"></label>
+   <label class="f">Allotment<select id="iall"><option value="">Allot later</option><option value="rr">Share equally among telecallers</option>${S.team.filter(m=>m.active!==false).map(m=>`<option value="${esc(m.id)}">All to ${esc(m.name)}</option>`).join('')}</select></label></div>
    <div class="mut" id="ipv" style="margin-top:8px"></div>
-   <div class="row" style="margin-top:14px"><button class="btn p" id="igo">इम्पोर्ट करें</button><button class="btn" data-mclose>रद्द</button></div>`);
+   <div class="row" style="margin-top:14px"><button class="btn p" id="igo">Import</button><button class="btn" data-mclose>Cancel</button></div>`);
   const sp=l=>l.split(l.includes('\t')?'\t':',').map(x=>x.trim());
   const prodOf=v=>{const pr=String(v||'').toLowerCase().trim();return $('#ip').value||(pr?PRODUCTS.find(p=>pshort(p).toLowerCase()===pr||p.toLowerCase().includes(pr))||'Other':'')};
   const parse=()=>{const have=new Set(S.leads.map(l=>l.mobile));const out=[];let dup=0,bad=0,map=null;
    const lines=$('#ita').value.split(/\r?\n/).filter(x=>x.trim());
    if(lines.length){const h=sp(lines[0]).map(x=>x.toLowerCase());
     if(!h.some(x=>normMob(x).length===10)){map={};h.forEach((x,i)=>{
-     if(/mob|phone|contact|number|मोबाइल/.test(x)){if(map.mobile==null)map.mobile=i}
+     if(/mob|phone|contact|number|Mobile/.test(x)){if(map.mobile==null)map.mobile=i}
      else if(/first/.test(x))map.first=i;else if(/last|surname/.test(x))map.last=i;
-     else if(/name|नाम|customer/.test(x)){if(map.name==null)map.name=i}
-     else if(/city|branch|location|district|शहर/.test(x)){if(map.city==null)map.city=i}
-     else if(/product|loan type|प्रोडक्ट/.test(x)){if(map.product==null)map.product=i}
+     else if(/name|Name|customer/.test(x)){if(map.name==null)map.name=i}
+     else if(/city|branch|location|district|City/.test(x)){if(map.city==null)map.city=i}
+     else if(/product|loan type|Product/.test(x)){if(map.product==null)map.product=i}
      else if(/amount|राशि/.test(x)){if(map.amount==null)map.amount=i}
-     else if(/source|सोर्स/.test(x)){if(map.source==null)map.source=i}});lines.shift()}}
+     else if(/source|Source/.test(x)){if(map.source==null)map.source=i}});lines.shift()}}
    for(const line of lines){const c=sp(line);
     let mi=map&&map.mobile!=null&&normMob(c[map.mobile]).length===10?map.mobile:c.findIndex(x=>normMob(x).length===10);
     if(mi<0){bad++;continue}const mob=normMob(c[mi]);if(have.has(mob)){dup++;continue}have.add(mob);
@@ -320,52 +320,52 @@ function importForm(){
     const rest=c.filter((_,i)=>i!==mi);const name=mi===0?'':c[0];const r2=mi===0?rest:rest.slice(1);
     out.push({name,mobile:mob,city:r2[0]||'',product:prodOf(r2[1]),amount:+String(r2[2]||'').replace(/[^\d.]/g,'')||'',source:$('#is').value||r2[3]||''})}
    return{out,dup,bad,map}};
-  $('#ifile').onchange=async e=>{const f=e.target.files[0];if(!f)return;$('#ipv').textContent='फ़ाइल पढ़ी जा रही है…';
-   try{let txt;if(/\.xlsx?$/i.test(f.name)){if(!window.XLSX)throw new Error('Excel पढ़ने वाली लाइब्रेरी लोड नहीं हुई — इंटरनेट जाँचें');
+  $('#ifile').onchange=async e=>{const f=e.target.files[0];if(!f)return;$('#ipv').textContent='Reading file…';
+   try{let txt;if(/\.xlsx?$/i.test(f.name)){if(!window.XLSX)throw new Error('The Excel reader did not load — check your internet');
      const wb=XLSX.read(await f.arrayBuffer(),{type:'array'});const ws=wb.Sheets[wb.SheetNames.includes('Leads')?'Leads':wb.SheetNames[0]];
      txt=XLSX.utils.sheet_to_csv(ws,{FS:'\t',blankrows:false})}else txt=await f.text();
-     $('#ita').value=txt;$('#ita').oninput()}catch(x){$('#ipv').textContent='फ़ाइल नहीं पढ़ी गई: '+(x.message||x)}};
-  $('#ita').oninput=()=>{const p=parse();$('#ipv').textContent=(p.map?'हेडिंग पहचानी गई ✓ · ':'')+p.out.length+' नई लीड्स · '+p.dup+' डुप्लीकेट छोड़ी · '+p.bad+' लाइन में मोबाइल नहीं मिला'+(p.out[0]?' · पहली: '+[p.out[0].name,p.out[0].mobile,p.out[0].city].filter(Boolean).join(', '):'')};
-  $('#igo').onclick=async()=>{const{out}=parse();if(!out.length)return toast('कोई नई लीड नहीं मिली');
+     $('#ita').value=txt;$('#ita').oninput()}catch(x){$('#ipv').textContent='Could not read file: '+(x.message||x)}};
+  $('#ita').oninput=()=>{const p=parse();$('#ipv').textContent=(p.map?'Headings detected ✓ · ':'')+p.out.length+' new leads · '+p.dup+' duplicates skipped · '+p.bad+' lines without a mobile number'+(p.out[0]?' · first: '+[p.out[0].name,p.out[0].mobile,p.out[0].city].filter(Boolean).join(', '):'')};
+  $('#igo').onclick=async()=>{const{out}=parse();if(!out.length)return toast('No new leads found');
    const al=$('#iall').value,cs=S.team.filter(m=>m.active!==false&&m.role==='Telecaller');const pool=cs.length?cs:S.team.filter(m=>m.active!==false);
    $('#igo').disabled=true;let n=0;
    for(const r of out){const to=al==='rr'?(pool[n%pool.length]?.id||''):al;
-    try{const ex=await S.db.doc('leads/m'+r.mobile).get();if(ex.exists){continue}await S.db.doc('leads/m'+r.mobile).set({...r,assignedTo:to,assignedAt:to?Date.now():0,stage:'New',attempts:0,createdAt:Date.now(),createdBy:S.me||'',hist:[]});n++;$('#ipv').textContent='जोड़ी जा रही हैं… '+n+'/'+out.length}
-    catch(e){toast(e.code==='quota_exceeded'?'डेटाबेस की लिमिट भर गई — पुरानी डेड लीड्स हटाएँ':'इम्पोर्ट रुका: '+(e.message||e.code));break}}
-   closeModal();toast(n+' लीड्स इम्पोर्ट हुईं')};
+    try{const ex=await S.db.doc('leads/m'+r.mobile).get();if(ex.exists){continue}await S.db.doc('leads/m'+r.mobile).set({...r,assignedTo:to,assignedAt:to?Date.now():0,stage:'New',attempts:0,createdAt:Date.now(),createdBy:S.me||'',hist:[]});n++;$('#ipv').textContent='Adding… '+n+'/'+out.length}
+    catch(e){toast(e.code==='quota_exceeded'?'Database limit reached — delete old dead leads':'Import stopped: '+(e.message||e.code));break}}
+   closeModal();toast(n+' leads imported')};
 }
 function leadForm(){
-  modal(`<h2>नई लीड</h2><div class="f2" style="margin-top:12px">
-   <label class="f">कस्टमर का नाम<input id="nn"></label><label class="f">मोबाइल *<input id="nm" inputmode="tel"></label>
-   <label class="f">शहर<input id="nc"></label><label class="f">प्रोडक्ट<select id="np">${opts(PRODUCTS,'','चुनें')}</select></label>
-   <label class="f">लोन राशि (₹)<input id="na" type="number" inputmode="numeric"></label><label class="f">सोर्स<input id="ns" placeholder="Walk-in, Reference, FB Ad…"></label>
-   <label class="f">टेलीकॉलर<select id="nt">${mopts(isAdmin()?'':S.me,'असाइन नहीं')}</select></label></div>
-   <div class="row" style="margin-top:14px"><button class="btn p" id="ngo">सेव करें</button><button class="btn" data-mclose>रद्द</button></div>`);
-  $('#ngo').onclick=async()=>{const mob=normMob($('#nm').value);if(mob.length!==10)return toast('10 अंकों का मोबाइल डालें');
-   if(S.leads.some(l=>l.mobile===mob))return toast('यह नंबर पहले से CRM में है');
+  modal(`<h2>New lead</h2><div class="f2" style="margin-top:12px">
+   <label class="f">Customer name<input id="nn"></label><label class="f">Mobile *<input id="nm" inputmode="tel"></label>
+   <label class="f">City<input id="nc"></label><label class="f">Product<select id="np">${opts(PRODUCTS,'','Choose')}</select></label>
+   <label class="f">Loan amount (₹)<input id="na" type="number" inputmode="numeric"></label><label class="f">Source<input id="ns" placeholder="Walk-in, Reference, FB Ad…"></label>
+   <label class="f">Telecaller<select id="nt">${mopts(isAdmin()?'':S.me,'Unassigned')}</select></label></div>
+   <div class="row" style="margin-top:14px"><button class="btn p" id="ngo">Save</button><button class="btn" data-mclose>Cancel</button></div>`);
+  $('#ngo').onclick=async()=>{const mob=normMob($('#nm').value);if(mob.length!==10)return toast('Enter a 10-digit mobile');
+   if(S.leads.some(l=>l.mobile===mob))return toast('This number is already in the CRM');
    const to=$('#nt').value;
-   try{const ref=S.db.doc('leads/m'+mob);if((await ref.get()).exists)return toast('यह नंबर पहले से CRM में है');await ref.set({name:$('#nn').value.trim(),mobile:mob,city:$('#nc').value.trim(),product:$('#np').value,amount:+$('#na').value||'',source:$('#ns').value.trim(),assignedTo:to,assignedAt:to?Date.now():0,stage:'New',attempts:0,createdAt:Date.now(),createdBy:S.me||'',hist:[]});closeModal();toast('लीड जुड़ गई');openLead(ref.id)}catch(e){toast('सेव नहीं हुआ: '+(e.message||e.code))}};
+   try{const ref=S.db.doc('leads/m'+mob);if((await ref.get()).exists)return toast('This number is already in the CRM');await ref.set({name:$('#nn').value.trim(),mobile:mob,city:$('#nc').value.trim(),product:$('#np').value,amount:+$('#na').value||'',source:$('#ns').value.trim(),assignedTo:to,assignedAt:to?Date.now():0,stage:'New',attempts:0,createdAt:Date.now(),createdBy:S.me||'',hist:[]});closeModal();toast('Lead added');openLead(ref.id)}catch(e){toast('Not saved: '+(e.message||e.code))}};
 }
 
 /* ---------- follow-ups ---------- */
-V.followups={shell:()=>`<div class="vh"><div><h2>फॉलो-अप</h2><div class="mut">समय पर कॉल बैक ही केस को लॉगिन तक ले जाता है</div></div>
-  ${isAdmin()?`<select id="fa" style="width:auto">${opts(S.team.map(m=>[m.id,m.name]),S.fu.agent,'सभी टेलीकॉलर')}</select>`:''}</div>
+V.followups={shell:()=>`<div class="vh"><div><h2>Follow-up</h2><div class="mut">Timely call-backs are what take a case to login</div></div>
+  ${isAdmin()?`<select id="fa" style="width:auto">${opts(S.team.map(m=>[m.id,m.name]),S.fu.agent,'All telecallers')}</select>`:''}</div>
   <div class="row" id="ft" style="margin-bottom:12px"></div><div class="card" style="padding:6px 10px" id="fl"></div>`,
  body(){const t=today(),ag=isAdmin()?S.fu.agent:S.me;
   if($('#fa'))$('#fa').onchange=e=>{S.fu.agent=e.target.value;render(false)};
   const base=S.leads.filter(l=>!CLOSED.includes(l.stage)&&l.nextFU&&(!ag||l.assignedTo===ag));
   const srt=a=>a.sort((x,y)=>(x.nextFU+(x.fuTime||'')).localeCompare(y.nextFU+(y.fuTime||'')));
-  const sets={due:['ओवरड्यू',srt(base.filter(l=>l.nextFU<t))],today:['आज',srt(base.filter(l=>l.nextFU===t))],tom:['कल',srt(base.filter(l=>l.nextFU===addDays(1)))],later:['आगे',srt(base.filter(l=>l.nextFU>addDays(1)))]};
+  const sets={due:['Overdue',srt(base.filter(l=>l.nextFU<t))],today:['Today',srt(base.filter(l=>l.nextFU===t))],tom:['Tomorrow',srt(base.filter(l=>l.nextFU===addDays(1)))],later:['Later',srt(base.filter(l=>l.nextFU>addDays(1)))]};
   $('#ft').innerHTML=Object.entries(sets).map(([k,[l,a]])=>`<button class="chip${k===S.fu.tab?' on':''}" data-f="${k}">${esc(l)} <b class="num">${a.length}</b></button>`).join('');
   $('#ft').querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{S.fu.tab=b.dataset.f;render(false)});
   const list=sets[S.fu.tab][1];
-  $('#fl').innerHTML=list.length?leadTable(list.slice(0,400),false):'<div class="empty">यहाँ कोई फॉलो-अप नहीं</div>';bindRows('#fl')}};
+  $('#fl').innerHTML=list.length?leadTable(list.slice(0,400),false):'<div class="empty">No follow-ups here</div>';bindRows('#fl')}};
 
 /* ---------- pipeline ---------- */
-V.pipeline={shell:()=>`<div class="vh"><div><h2>लॉगिन · अप्रूवल · डिसबर्सल</h2><div class="mut">बैंक/NBFC में लगी फ़ाइलों की स्थिति। लीड खोलकर "लोन स्टेटस" भरें।</div></div>
-  <div class="row" id="pr">${pills([['this','इस महीने'],['all','सभी']],S.pp.r||'this','data-pr')}</div></div>
+V.pipeline={shell:()=>`<div class="vh"><div><h2>Login · Approval · Disbursal</h2><div class="mut">Status of files logged with banks/NBFCs. Open a lead to fill in its loan status.</div></div>
+  <div class="row" id="pr">${pills([['this','This month'],['all','All']],S.pp.r||'this','data-pr')}</div></div>
   <div class="kpis" id="pk"></div><div class="row" id="pt" style="margin:14px 0 10px"></div>
-  <div class="cols" style="margin-top:0"><div class="card" style="padding:6px 10px" id="pl"></div><div class="card"><h3>बैंक-वाइज़</h3><div class="scroll" id="pb" style="margin-top:8px"></div></div></div>`,
+  <div class="cols" style="margin-top:0"><div class="card" style="padding:6px 10px" id="pl"></div><div class="card"><h3>Bank-wise</h3><div class="scroll" id="pb" style="margin-top:8px"></div></div></div>`,
  body(){
   document.querySelectorAll('[data-pr]').forEach(b=>b.onclick=()=>{S.pp.r=b.dataset.pr;render(true)});
   const R=(S.pp.r||'this')==='this'?rangeOf('month'):['0000','9999'];
@@ -373,23 +373,23 @@ V.pipeline={shell:()=>`<div class="vh"><div><h2>लॉगिन · अप्र�
   const F={Login:['loginDate','loginAmt'],Approved:['apprDate','apprAmt'],Disbursed:['disbDate','disbAmt'],Rejected:['rejDate','loginAmt']};
   const g=k=>L.filter(l=>inR(l[F[k][0]],R));
   const sum=(a,f)=>a.reduce((s,l)=>s+(+l[f]||0),0);
-  $('#pk').innerHTML=Object.keys(F).map(k=>{const a=g(k);return`<div class="kpi${k==='Disbursed'?' hot':''}"><small>${esc(SL[k])}</small><b>${a.length}</b><small>${esc(amt(sum(a,F[k][1])))}</small></div>`}).join('')+`<div class="kpi"><small>लॉगिन में पेंडिंग</small><b>${L.filter(l=>l.stage==='Login').length}</b><small>अभी फ़ैसला बाकी</small></div>`;
+  $('#pk').innerHTML=Object.keys(F).map(k=>{const a=g(k);return`<div class="kpi${k==='Disbursed'?' hot':''}"><small>${esc(SL[k])}</small><b>${a.length}</b><small>${esc(amt(sum(a,F[k][1])))}</small></div>`}).join('')+`<div class="kpi"><small>Pending at login</small><b>${L.filter(l=>l.stage==='Login').length}</b><small>awaiting decision</small></div>`;
   $('#pt').innerHTML=pills(Object.keys(F).map(k=>[k,SL[k]]),S.pp.stage,'data-ps');
   $('#pt').querySelectorAll('[data-ps]').forEach(b=>b.onclick=()=>{S.pp.stage=b.dataset.ps;render(false)});
   const list=g(S.pp.stage).sort((a,b)=>String(b[F[S.pp.stage][0]]).localeCompare(String(a[F[S.pp.stage][0]])));
-  $('#pl').innerHTML=list.length?`<div class="scroll"><table class="stack"><thead><tr><th>कस्टमर</th><th>प्रोडक्ट</th><th>बैंक</th><th>टेलीकॉलर</th><th class="r">लॉगिन ₹</th><th class="r">अप्रूव ₹</th><th class="r">डिसबर्स ₹</th><th>तारीख़</th></tr></thead><tbody>${list.map(l=>`<tr class="click" data-id="${esc(l.id)}"><td><b>${esc(l.name||'—')}</b><div class="mut num">${esc(l.mobile)}</div></td><td>${esc(pshort(l.product))}</td><td>${esc(l.bank)}</td><td>${esc(mname(l.assignedTo))}</td><td class="r num">${l.loginAmt?esc(amt(l.loginAmt)):''}</td><td class="r num">${l.apprAmt?esc(amt(l.apprAmt)):''}</td><td class="r num">${l.disbAmt?esc(amt(l.disbAmt)):''}</td><td class="num">${esc(fd(l[F[S.pp.stage][0]]))}</td></tr>`).join('')}</tbody></table></div>`:'<div class="empty">इस अवधि में कोई फ़ाइल नहीं</div>';
+  $('#pl').innerHTML=list.length?`<div class="scroll"><table class="stack"><thead><tr><th>Customer</th><th>Product</th><th>Bank</th><th>Telecaller</th><th class="r">Login ₹</th><th class="r">Approved ₹</th><th class="r">Disbursed ₹</th><th>Date</th></tr></thead><tbody>${list.map(l=>`<tr class="click" data-id="${esc(l.id)}"><td><b>${esc(l.name||'—')}</b><div class="mut num">${esc(l.mobile)}</div></td><td>${esc(pshort(l.product))}</td><td>${esc(l.bank)}</td><td>${esc(mname(l.assignedTo))}</td><td class="r num">${l.loginAmt?esc(amt(l.loginAmt)):''}</td><td class="r num">${l.apprAmt?esc(amt(l.apprAmt)):''}</td><td class="r num">${l.disbAmt?esc(amt(l.disbAmt)):''}</td><td class="num">${esc(fd(l[F[S.pp.stage][0]]))}</td></tr>`).join('')}</tbody></table></div>`:'<div class="empty">No files in this period</div>';
   bindRows('#pl');
   const bk=[...new Set(L.filter(l=>l.bank).map(l=>l.bank))].map(b=>{const a=L.filter(l=>l.bank===b);return[b,a.filter(l=>inR(l.loginDate,R)).length,a.filter(l=>inR(l.apprDate,R)).length,sum(a.filter(l=>inR(l.disbDate,R)),'disbAmt')]}).filter(r=>r[1]||r[2]||r[3]).sort((a,b)=>b[3]-a[3]);
-  $('#pb').innerHTML=bk.length?`<table><thead><tr><th>बैंक / NBFC</th><th class="r">लॉगिन</th><th class="r">अप्रूवल</th><th class="r">डिसबर्सल</th></tr></thead><tbody>${bk.map(r=>`<tr><td>${esc(r[0])}</td><td class="r num">${r[1]}</td><td class="r num">${r[2]}</td><td class="r num">${esc(amt(r[3]))}</td></tr>`).join('')}</tbody></table>`:'<div class="empty">अभी कोई लॉगिन नहीं</div>';
+  $('#pb').innerHTML=bk.length?`<table><thead><tr><th>Bank / NBFC</th><th class="r">Login</th><th class="r">Approval</th><th class="r">Disbursal</th></tr></thead><tbody>${bk.map(r=>`<tr><td>${esc(r[0])}</td><td class="r num">${r[1]}</td><td class="r num">${r[2]}</td><td class="r num">${esc(amt(r[3]))}</td></tr>`).join('')}</tbody></table>`:'<div class="empty">No logins yet</div>';
  }};
 
 /* ---------- team ---------- */
-V.team={shell:()=>`<div class="vh"><div><h2>टीम</h2><div class="mut">टेलीकॉलर, टीम लीडर और सब-DSA। Admin/Team Leader डेटा अलॉट कर सकते हैं और सबकी रिपोर्ट देख सकते हैं।</div></div></div>
-  <div class="card" style="margin-bottom:12px"><h3>नया सदस्य कैसे जोड़ें</h3><p class="mut" style="margin:6px 0 0">टेलीकॉलर Android ऐप या इसी वेबसाइट पर "रजिस्टर करें" से अपना अकाउंट बनाए। वह यहाँ <b>pending</b> दिखेगा — उसका रोल "Telecaller" चुनते ही उसे लीड्स मिलने लगेंगी।</p></div>
+V.team={shell:()=>`<div class="vh"><div><h2>Team</h2><div class="mut">Telecallers, team leaders and sub-DSAs. Admins and Team Leaders can allot data and see everyone's reports.</div></div></div>
+  <div class="card" style="margin-bottom:12px"><h3>How to add a new member</h3><p class="mut" style="margin:6px 0 0">A telecaller creates their own account with "Register" in the Android app or on this website. They will appear here as <b>pending</b> — set their role to "Telecaller" and they start getting leads.</p></div>
   <div class="card" style="padding:6px 10px" id="tlst"></div>`,
  body(){const t=today(),C=calls().filter(c=>c.date===t);
-  $('#tlst').innerHTML=S.team.length?`<div class="scroll"><table class="stack"><thead><tr><th>नाम</th><th>रोल</th><th>मोबाइल</th><th>टीम लीडर</th><th class="r">खुली लीड्स</th><th class="r">आज कॉल</th><th>स्थिति</th>${isAdmin()?'<th></th>':''}</tr></thead><tbody>${S.team.map(m=>`<tr><td><b>${esc(m.name)}</b></td><td>${isAdmin()?`<select data-role="${esc(m.id)}" style="min-height:34px;padding:4px">${opts(ROLES,m.role)}</select>`:esc(m.role)}</td><td class="num">${esc(m.mobile)}</td><td>${esc(m.tl?mname(m.tl):'')}</td><td class="r num">${S.leads.filter(l=>l.assignedTo===m.id&&!CLOSED.includes(l.stage)).length}</td><td class="r num">${C.filter(c=>c.agent===m.id).length}</td><td>${m.active===false?'<span class="tag" style="color:var(--bad)">बंद</span>':'<span class="tag" style="color:var(--ok)">एक्टिव</span>'}</td>${isAdmin()?`<td><button class="btn s" data-tog="${esc(m.id)}">${m.active===false?'चालू करें':'बंद करें'}</button></td>`:''}</tr>`).join('')}</tbody></table></div>`:'<div class="empty">अभी कोई सदस्य नहीं</div>';
-  const save=async(id,u)=>{try{await S.db.doc('users/'+id).update(u);toast('टीम अपडेट हुई')}catch(e){toast('सेव नहीं हुआ: '+(e.message||e.code))}};
+  $('#tlst').innerHTML=S.team.length?`<div class="scroll"><table class="stack"><thead><tr><th>Name</th><th>Role</th><th>Mobile</th><th>Team leader</th><th class="r">Open leads</th><th class="r">Calls today</th><th>Status</th>${isAdmin()?'<th></th>':''}</tr></thead><tbody>${S.team.map(m=>`<tr><td><b>${esc(m.name)}</b></td><td>${isAdmin()?`<select data-role="${esc(m.id)}" style="min-height:34px;padding:4px">${opts(ROLES,m.role)}</select>`:esc(m.role)}</td><td class="num">${esc(m.mobile)}</td><td>${esc(m.tl?mname(m.tl):'')}</td><td class="r num">${S.leads.filter(l=>l.assignedTo===m.id&&!CLOSED.includes(l.stage)).length}</td><td class="r num">${C.filter(c=>c.agent===m.id).length}</td><td>${m.active===false?'<span class="tag" style="color:var(--bad)">Inactive</span>':'<span class="tag" style="color:var(--ok)">Active</span>'}</td>${isAdmin()?`<td><button class="btn s" data-tog="${esc(m.id)}">${m.active===false?'Activate':'Deactivate'}</button></td>`:''}</tr>`).join('')}</tbody></table></div>`:'<div class="empty">No members yet</div>';
+  const save=async(id,u)=>{try{await S.db.doc('users/'+id).update(u);toast('Team updated')}catch(e){toast('Not saved: '+(e.message||e.code))}};
   document.querySelectorAll('[data-tog]').forEach(b=>b.onclick=()=>{const m=member(b.dataset.tog);save(b.dataset.tog,{active:m.active===false})});
   document.querySelectorAll('[data-role]').forEach(s=>s.onchange=()=>save(s.dataset.role,{role:s.value}));
  }};
@@ -397,43 +397,43 @@ V.team={shell:()=>`<div class="vh"><div><h2>टीम</h2><div class="mut">ट�
 /* ---------- lead drawer ---------- */
 function openLead(id){S.open=id;S.cf={};const l=S.leads.find(x=>x.id===id);if(!l)return;
   const ad=isAdmin();
-  $('#pn').innerHTML=`<div class="row" style="justify-content:space-between"><span class="mut">लीड · ${esc(pshort(l.product)||'प्रोडक्ट नहीं')}</span><button class="btn s" data-close>✕ बंद</button></div>
-  <h2 style="margin-top:6px">${esc(l.name||'नाम नहीं')}</h2>
+  $('#pn').innerHTML=`<div class="row" style="justify-content:space-between"><span class="mut">Lead · ${esc(pshort(l.product)||'no product')}</span><button class="btn s" data-close>✕ Inactive</button></div>
+  <h2 style="margin-top:6px">${esc(l.name||'No name')}</h2>
   <div class="row" style="margin:6px 0 4px"><span class="big num">${esc(l.mobile)}</span></div>
-  <div class="row"><a class="btn p" href="tel:+91${esc(l.mobile)}">📞 कॉल करें</a><button class="btn" id="cp">नंबर कॉपी</button><a class="btn" href="https://wa.me/91${esc(l.mobile)}" target="_blank" rel="noopener">WhatsApp</a></div>
-  <div class="mut" style="font-size:13px;margin-top:4px">कॉल बटन न चले तो नंबर कॉपी करके फ़ोन से डायल करें।</div>
+  <div class="row"><a class="btn p" href="tel:+91${esc(l.mobile)}">📞 Call</a><button class="btn" id="cp">Copy number</button><a class="btn" href="https://wa.me/91${esc(l.mobile)}" target="_blank" rel="noopener">WhatsApp</a></div>
+  <div class="mut" style="font-size:13px;margin-top:4px">If the call button does not work, copy the number and dial from your phone.</div>
 
-  <div class="card" style="margin-top:14px"><h3>कॉल का नतीजा दर्ज करें</h3>
+  <div class="card" style="margin-top:14px"><h3>Record call outcome</h3>
    <div class="grid" style="margin-top:10px">
-    <div><div class="mut" style="font-size:13px;margin-bottom:4px">कॉल कनेक्ट हुई?</div><div class="seg" id="cc"><button class="y" data-v="1">हाँ</button><button class="n" data-v="0">नहीं</button></div></div>
-    <div><div class="mut" style="font-size:13px;margin-bottom:4px">नतीजा</div><div class="seg" id="cd"></div></div>
-    <div id="ciw"><div class="mut" style="font-size:13px;margin-bottom:4px">कस्टमर इंटरेस्टेड?</div><div class="seg" id="ci"><button class="y" data-v="yes">हाँ</button><button data-v="maybe">शायद</button><button class="n" data-v="no">नहीं</button></div></div>
-    <div class="f2"><label class="f">फॉलो-अप तारीख़<input type="date" id="cfd"></label><label class="f">समय<input type="time" id="cft"></label><label class="f">कॉल अवधि (मिनट)<input type="number" id="cdu" min="0" step="0.5" inputmode="decimal"></label></div>
-    <div class="row" id="qfu"><span class="mut" style="font-size:13px">जल्दी चुनें:</span>${[['आज',0],['कल',1],['2 दिन',2],['1 हफ़्ता',7]].map(([a,b])=>`<button class="btn s" data-qd="${b}">${a}</button>`).join('')}</div>
-    <label class="f">क्या बात हुई (रिमार्क)<textarea id="crm" placeholder="जैसे: सैलरी 45k, HDFC में अकाउंट, 3 लाख PL चाहिए, शाम 6 बजे बात करेंगे"></textarea></label>
-    <label class="f">कॉल रिकॉर्डिंग लिंक (Google Drive)<input id="crl" placeholder="https://drive.google.com/…" inputmode="url"><span style="font-size:12.5px">फ़ोन की रिकॉर्डिंग Drive फ़ोल्डर में सिंक होती है — उस फ़ाइल का "लिंक कॉपी" करके यहाँ पेस्ट करें।</span></label>
-    <label class="f">स्टेज बदलें (ख़ाली = नतीजे से अपने-आप)<select id="cst">${opts(STAGES,'','अपने-आप')}</select></label>
-    <button class="btn p" id="csave">कॉल सेव करें</button>
+    <div><div class="mut" style="font-size:13px;margin-bottom:4px">Call connected?</div><div class="seg" id="cc"><button class="y" data-v="1">Yes</button><button class="n" data-v="0">No</button></div></div>
+    <div><div class="mut" style="font-size:13px;margin-bottom:4px">Outcome</div><div class="seg" id="cd"></div></div>
+    <div id="ciw"><div class="mut" style="font-size:13px;margin-bottom:4px">Customer interested?</div><div class="seg" id="ci"><button class="y" data-v="yes">Yes</button><button data-v="maybe">Maybe</button><button class="n" data-v="no">No</button></div></div>
+    <div class="f2"><label class="f">Follow-up date<input type="date" id="cfd"></label><label class="f">Time<input type="time" id="cft"></label><label class="f">Call duration (min)<input type="number" id="cdu" min="0" step="0.5" inputmode="decimal"></label></div>
+    <div class="row" id="qfu"><span class="mut" style="font-size:13px">Quick pick:</span>${[['Today',0],['Tomorrow',1],['2 days',2],['1 week',7]].map(([a,b])=>`<button class="btn s" data-qd="${b}">${a}</button>`).join('')}</div>
+    <label class="f">What was discussed (remark)<textarea id="crm" placeholder="e.g. Salary 45k, account with HDFC, needs 3 lakh PL, call back at 6 pm"></textarea></label>
+    <label class="f">Call recording link (Google Drive)<input id="crl" placeholder="https://drive.google.com/…" inputmode="url"><span style="font-size:12.5px">If the phone's recordings sync to a Drive folder, copy that file's link and paste it here.</span></label>
+    <label class="f">Change stage (blank = automatic from outcome)<select id="cst">${opts(STAGES,'','Automatic')}</select></label>
+    <button class="btn p" id="csave">Save call</button>
    </div></div>
 
-  <div class="card" style="margin-top:14px"><h3>कस्टमर व लोन स्टेटस</h3>
+  <div class="card" style="margin-top:14px"><h3>Customer & loan status</h3>
    <div class="f2" style="margin-top:10px">
-    <label class="f">नाम<input id="ln" value="${esc(l.name)}"></label><label class="f">मोबाइल<input id="lm" value="${esc(l.mobile)}" inputmode="tel"></label>
-    <label class="f">शहर<input id="lc" value="${esc(l.city)}"></label><label class="f">प्रोडक्ट<select id="lp2">${opts(PRODUCTS,l.product,'चुनें')}</select></label>
-    <label class="f">लोन राशि (₹)<input id="la2" type="number" value="${esc(l.amount)}"></label><label class="f">मासिक आय / टर्नओवर (₹)<input id="li" type="number" value="${esc(l.income)}"></label>
-    <label class="f">प्रोफ़ाइल<select id="lpf">${opts(['Salaried','Self-employed','Professional (CA/Doctor)','Business'],l.profile,'—')}</select></label><label class="f">सोर्स<input id="lsr" value="${esc(l.source)}"></label>
-    <label class="f">टेलीकॉलर${ad?'':' (केवल Admin बदल सकते हैं)'}<select id="lat" ${ad?'':'disabled'}>${mopts(l.assignedTo,'असाइन नहीं')}</select></label><label class="f">स्टेज<select id="lst">${opts(STAGES,l.stage||'New')}</select></label>
-    <label class="f">बैंक / NBFC<select id="lb">${opts(BANKS,l.bank,'—')}</select></label><label class="f">ऐप्लिकेशन / फ़ाइल नंबर<input id="lap" value="${esc(l.appNo)}"></label>
-    <label class="f">लॉगिन तारीख़<input type="date" id="lld" value="${esc(l.loginDate)}"></label><label class="f">लॉगिन राशि (₹)<input id="lla" type="number" value="${esc(l.loginAmt)}"></label>
-    <label class="f">अप्रूवल तारीख़<input type="date" id="lad" value="${esc(l.apprDate)}"></label><label class="f">अप्रूव राशि (₹)<input id="laa" type="number" value="${esc(l.apprAmt)}"></label>
-    <label class="f">डिसबर्सल तारीख़<input type="date" id="ldd" value="${esc(l.disbDate)}"></label><label class="f">डिसबर्स राशि (₹)<input id="lda" type="number" value="${esc(l.disbAmt)}"></label>
-    <label class="f" style="grid-column:1/-1">नोट्स / रिजेक्ट कारण<textarea id="lnt">${esc(l.notes)}</textarea></label>
-   </div><div class="row" style="margin-top:10px"><button class="btn k" id="lsave">स्टेटस सेव करें</button>${ad?'<button class="btn s" id="ldel" style="margin-left:auto;color:var(--bad)">लीड हटाएँ</button>':''}</div></div>
+    <label class="f">Name<input id="ln" value="${esc(l.name)}"></label><label class="f">Mobile<input id="lm" value="${esc(l.mobile)}" inputmode="tel"></label>
+    <label class="f">City<input id="lc" value="${esc(l.city)}"></label><label class="f">Product<select id="lp2">${opts(PRODUCTS,l.product,'Choose')}</select></label>
+    <label class="f">Loan amount (₹)<input id="la2" type="number" value="${esc(l.amount)}"></label><label class="f">Monthly income / turnover (₹)<input id="li" type="number" value="${esc(l.income)}"></label>
+    <label class="f">Profile<select id="lpf">${opts(['Salaried','Self-employed','Professional (CA/Doctor)','Business'],l.profile,'—')}</select></label><label class="f">Source<input id="lsr" value="${esc(l.source)}"></label>
+    <label class="f">Telecaller${ad?'':' (only Admin can change)'}<select id="lat" ${ad?'':'disabled'}>${mopts(l.assignedTo,'Unassigned')}</select></label><label class="f">Stage<select id="lst">${opts(STAGES,l.stage||'New')}</select></label>
+    <label class="f">Bank / NBFC<select id="lb">${opts(BANKS,l.bank,'—')}</select></label><label class="f">Application / file number<input id="lap" value="${esc(l.appNo)}"></label>
+    <label class="f">Login date<input type="date" id="lld" value="${esc(l.loginDate)}"></label><label class="f">Login amount (₹)<input id="lla" type="number" value="${esc(l.loginAmt)}"></label>
+    <label class="f">Approval date<input type="date" id="lad" value="${esc(l.apprDate)}"></label><label class="f">Approved amount (₹)<input id="laa" type="number" value="${esc(l.apprAmt)}"></label>
+    <label class="f">Disbursal date<input type="date" id="ldd" value="${esc(l.disbDate)}"></label><label class="f">Disbursed amount (₹)<input id="lda" type="number" value="${esc(l.disbAmt)}"></label>
+    <label class="f" style="grid-column:1/-1">Notes / reject reason<textarea id="lnt">${esc(l.notes)}</textarea></label>
+   </div><div class="row" style="margin-top:10px"><button class="btn k" id="lsave">Save status</button>${ad?'<button class="btn s" id="ldel" style="margin-left:auto;color:var(--bad)">Delete lead</button>':''}</div></div>
 
-  <div style="margin-top:14px"><h3>कॉल हिस्ट्री</h3><div class="hist" id="dh" style="margin-top:8px"></div></div>`;
+  <div style="margin-top:14px"><h3>Call history</h3><div class="hist" id="dh" style="margin-top:8px"></div></div>`;
   $('#dr').classList.add('open');
   $('#pn').querySelectorAll('[data-close]').forEach(b=>b.onclick=closeLead);
-  $('#cp').onclick=()=>navigator.clipboard.writeText(l.mobile).then(()=>toast('नंबर कॉपी हुआ'),()=>toast('कॉपी नहीं हुआ'));
+  $('#cp').onclick=()=>navigator.clipboard.writeText(l.mobile).then(()=>toast('Number copied'),()=>toast('Could not copy'));
   const drawDisp=()=>{const c=S.cf.conn;$('#cd').innerHTML=DISPS.filter(d=>c==null||!!d[2]===(c==='1')).map(d=>`<button data-v="${esc(d[0])}" class="${d[0]===S.cf.disp?'on':''}">${esc(d[1])}</button>`).join('');
    $('#cd').querySelectorAll('button').forEach(b=>b.onclick=()=>{S.cf.disp=b.dataset.v;drawDisp();const d=DL[S.cf.disp];if(d[4]&&!$('#cfd').value)$('#cfd').value=d[2]?addDays(1):addDays(d[0]==='Ringing'||d[0]==='Busy'?0:1);if(!d[4])$('#cfd').value='';if(d[0]==='Interested'&&!S.cf.int){S.cf.int='yes';seg('#ci','yes')}})};
   const seg=(sel,v)=>$(sel).querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));
@@ -442,26 +442,26 @@ function openLead(id){S.open=id;S.cf={};const l=S.leads.find(x=>x.id===id);if(!l
   $('#qfu').querySelectorAll('[data-qd]').forEach(b=>b.onclick=()=>$('#cfd').value=addDays(+b.dataset.qd));
   drawDisp();drawHist();
   $('#csave').onclick=saveCall;$('#lsave').onclick=saveLead;
-  if($('#ldel'))$('#ldel').onclick=()=>{modal(`<h2>लीड हटाएँ?</h2><p>${esc(l.name||l.mobile)} की लीड और उसकी हिस्ट्री हमेशा के लिए हट जाएगी।</p><div class="row"><button class="btn p" id="dely" style="background:var(--bad);border-color:var(--bad)">हाँ, हटाएँ</button><button class="btn" data-mclose>रद्द</button></div>`);
-   $('#dely').onclick=async()=>{try{await S.db.doc('leads/'+l.id).delete();closeModal();closeLead();toast('लीड हटा दी')}catch(e){toast('नहीं हटी: '+(e.message||e.code))}}};
+  if($('#ldel'))$('#ldel').onclick=()=>{modal(`<h2>Delete lead?</h2><p>${esc(l.name||l.mobile)} — this lead and its history will be deleted permanently.</p><div class="row"><button class="btn p" id="dely" style="background:var(--bad);border-color:var(--bad)">Yes, delete</button><button class="btn" data-mclose>Cancel</button></div>`);
+   $('#dely').onclick=async()=>{try{await S.db.doc('leads/'+l.id).delete();closeModal();closeLead();toast('Lead deleted')}catch(e){toast('Not deleted: '+(e.message||e.code))}}};
 }
 function closeLead(){$('#dr').classList.remove('open');S.open=null}
 $('#dr').querySelector('.sh').onclick=closeLead;
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){closeModal();closeLead()}});
-function recHtml(r){if(!r)return'';if(r.url&&/^https:\/\//.test(r.url))return`<a href="${esc(r.url)}" target="_blank" rel="noopener">▶ रिकॉर्डिंग सुनें</a>`;return''}
+function recHtml(r){if(!r)return'';if(r.url&&/^https:\/\//.test(r.url))return`<a href="${esc(r.url)}" target="_blank" rel="noopener">▶ Play recording</a>`;return''}
 function drawHist(){const l=S.leads.find(x=>x.id===S.open);if(!l||!$('#dh'))return;const h=l.hist||[];
   $('#dh').innerHTML=h.length?h.map(c=>`<div class="h"><div class="row" style="justify-content:space-between"><b>${esc(DL[c.disp]?.[1]||c.disp||'—')}</b><span class="mut num">${esc(ft(c.at))}</span></div>
-   <div class="mut" style="font-size:13px">${esc(mname(c.agent))} · ${c.conn?'कनेक्ट':'कनेक्ट नहीं'}${c.int?' · इंटरेस्ट: '+esc({yes:'हाँ',no:'नहीं',maybe:'शायद'}[c.int]||c.int):''}${c.dur?' · '+esc(c.dur)+' मिनट':''}${c.fu?' · फॉलो-अप '+esc(fd(c.fu))+' '+esc(c.ft||''):''}</div>
-   ${c.remark?`<div style="margin-top:4px;white-space:pre-wrap">${esc(c.remark)}</div>`:''}${recHtml(c.rec)}</div>`).join(''):'<div class="empty" style="padding:16px">अभी कोई कॉल दर्ज नहीं</div>'}
+   <div class="mut" style="font-size:13px">${esc(mname(c.agent))} · ${c.conn?'Connected':'Not connected'}${c.int?' · interest: '+esc({yes:'Yes',no:'No',maybe:'Maybe'}[c.int]||c.int):''}${c.dur?' · '+esc(c.dur)+' min':''}${c.fu?' · Follow-up '+esc(fd(c.fu))+' '+esc(c.ft||''):''}</div>
+   ${c.remark?`<div style="margin-top:4px;white-space:pre-wrap">${esc(c.remark)}</div>`:''}${recHtml(c.rec)}</div>`).join(''):'<div class="empty" style="padding:16px">No calls recorded yet</div>'}
 async function saveCall(){
   const l=S.leads.find(x=>x.id===S.open);if(!l)return;
-  if(!meM())return toast('पहले ऊपर "यूज़र बदलें" से अपना नाम चुनें');
-  if(S.cf.conn==null)return toast('कॉल कनेक्ट हुई या नहीं — चुनें');
-  if(!S.cf.disp)return toast('कॉल का नतीजा चुनें');
-  const btn=$('#csave');btn.disabled=true;btn.textContent='सेव हो रहा है…';
+  if(!meM())return toast('Please log in again');
+  if(S.cf.conn==null)return toast('Choose whether the call connected');
+  if(!S.cf.disp)return toast('Choose the call outcome');
+  const btn=$('#csave');btn.disabled=true;btn.textContent='Saving…';
   try{
    let rec=null;const link=$('#crl').value.trim();
-   if(link){if(!/^https:\/\//.test(link))throw{message:'लिंक https:// से शुरू होना चाहिए'};rec={url:link}}
+   if(link){if(!/^https:\/\//.test(link))throw{message:'Link must start with https://'};rec={url:link}}
    const d=DL[S.cf.disp],conn=S.cf.conn==='1',at=Date.now(),t=today(),me=S.me;
    const fu=$('#cfd').value,ftm=$('#cft').value,remark=$('#crm').value.trim(),dur=+$('#cdu').value||0,int=conn?(S.cf.int||''):'';
    let stage=$('#cst').value||l.stage||'New';
@@ -469,16 +469,16 @@ async function saveCall(){
    const lid=t+'__'+me,FV=firebase.firestore.FieldValue;
    await S.db.doc('calllog/'+lid).set({date:t,agent:me,entries:FV.arrayUnion({at,lead:l.id,name:l.name||'',mobile:l.mobile,product:l.product||'',conn,disp:S.cf.disp,int,fu,rec:!!rec,durSec:Math.round(dur*60)})},{merge:true});
    await S.db.doc('leads/'+l.id).update({stage,lastDisp:S.cf.disp,lastCallAt:at,lastCallBy:me,nextFU:CLOSED.includes(stage)?'':fu,fuTime:CLOSED.includes(stage)?'':ftm,attempts:FV.increment(1),hist:[{at,agent:me,conn,disp:S.cf.disp,int,remark,fu,ft:ftm,dur,rec},...(l.hist||[])].slice(0,80),...(stage==='Login'&&!l.loginDate?{loginDate:t}:{})});
-   toast('कॉल सेव हुई ✓');
+   toast('Call saved ✓');
    const cur=S.view==='calling'?S.q.tab:null;closeLead();
    if(cur){setTimeout(()=>{const b=$('#nxt');b&&b.focus()},50)}
-  }catch(e){toast(e.message||e.code||'सेव नहीं हुआ')}
-  finally{if($('#csave')){btn.disabled=false;btn.textContent='कॉल सेव करें'}}
+  }catch(e){toast(e.message||e.code||'Not saved')}
+  finally{if($('#csave')){btn.disabled=false;btn.textContent='Save call'}}
 }
 async function saveLead(){
   const l=S.leads.find(x=>x.id===S.open);if(!l)return;
   const v=id=>$(id).value.trim(),n=id=>+$(id).value||'';
-  const mob=normMob(v('#lm'));if(mob.length!==10)return toast('मोबाइल 10 अंकों का होना चाहिए');const clash=S.leads.find(x=>x.id!==l.id&&x.mobile===mob);if(clash)return toast('यह नंबर पहले से '+(clash.name||'दूसरी लीड')+' ('+mname(clash.assignedTo)+') के पास है');
+  const mob=normMob(v('#lm'));if(mob.length!==10)return toast('Mobile must be 10 digits');const clash=S.leads.find(x=>x.id!==l.id&&x.mobile===mob);if(clash)return toast('This number already belongs to '+(clash.name||'another lead')+' ('+mname(clash.assignedTo)+')');
   const stage=v('#lst'),t=today();
   const u={name:v('#ln'),mobile:mob,city:v('#lc'),product:v('#lp2'),amount:n('#la2'),income:n('#li'),profile:v('#lpf'),source:v('#lsr'),stage,bank:v('#lb'),appNo:v('#lap'),loginDate:v('#lld'),loginAmt:n('#lla'),apprDate:v('#lad'),apprAmt:n('#laa'),disbDate:v('#ldd'),disbAmt:n('#lda'),notes:v('#lnt')};
   if(isAdmin()&&v('#lat')!==(l.assignedTo||''))Object.assign(u,{assignedTo:v('#lat'),assignedAt:Date.now()});
@@ -487,8 +487,8 @@ async function saveLead(){
   if(stage==='Disbursed'&&!u.disbDate)u.disbDate=t;
   if(stage==='Rejected'&&!l.rejDate)u.rejDate=t;
   if(CLOSED.includes(stage)){u.nextFU='';u.fuTime=''}
-  if(['Login','Approved','Disbursed'].includes(stage)&&!u.bank)return toast('बैंक / NBFC चुनें');
-  try{await S.db.doc('leads/'+l.id).update(u);toast('स्टेटस सेव हुआ ✓')}catch(e){toast('सेव नहीं हुआ: '+(e.message||e.code))}
+  if(['Login','Approved','Disbursed'].includes(stage)&&!u.bank)return toast('Choose bank / NBFC');
+  try{await S.db.doc('leads/'+l.id).update(u);toast('Status saved ✓')}catch(e){toast('Not saved: '+(e.message||e.code))}
 }
 
 /* ---------- data ---------- */
@@ -496,15 +496,15 @@ let renderT;const later=()=>{clearTimeout(renderT);renderT=setTimeout(()=>{rende
 route();
 (()=>{
   const cfg=window.FIREBASE_CONFIG;
-  if(!cfg||!cfg.apiKey){$('#status').textContent='Firebase सेटअप बाकी है — web/config.js में Firebase की जानकारी डालें।';return}
+  if(!cfg||!cfg.apiKey){$('#status').textContent='Firebase is not set up — add the Firebase details in web/config.js.';return}
   firebase.initializeApp(cfg);
   const auth=firebase.auth(),db=firebase.firestore();S.db=db;
   let mode='login';
-  const setMode=m=>{mode=m;$('#lgnw').hidden=$('#lgmw').hidden=m!=='reg';$('#lgb').textContent=m==='reg'?'रजिस्टर करें':'लॉगिन';$('#lgt').textContent=m==='reg'?'पहले से अकाउंट है? लॉगिन करें':'नए टेलीकॉलर? रजिस्टर करें';$('#lgm').textContent=m==='reg'?'नया अकाउंट बनाएँ — Admin की मंज़ूरी के बाद लीड्स मिलेंगी':'ईमेल और पासवर्ड से लॉगिन करें'};
+  const setMode=m=>{mode=m;$('#lgnw').hidden=$('#lgmw').hidden=m!=='reg';$('#lgb').textContent=m==='reg'?'Register':'Login';$('#lgt').textContent=m==='reg'?'Already have an account? Log in':'New user? Register';$('#lgm').textContent=m==='reg'?'Create an account — you will get leads once the Admin approves you':'Log in with email and password'};
   $('#lgt').onclick=()=>setMode(mode==='reg'?'login':'reg');
-  $('#lgr').onclick=()=>{const e=$('#lge').value.trim();if(!e)return toast('पहले ईमेल डालें');auth.sendPasswordResetEmail(e).then(()=>toast('पासवर्ड बदलने का लिंक ईमेल पर भेजा गया'),x=>toast(x.message))};
+  $('#lgr').onclick=()=>{const e=$('#lge').value.trim();if(!e)return toast('Enter your email first');auth.sendPasswordResetEmail(e).then(()=>toast('Password reset link sent to your email'),x=>toast(x.message))};
   $('#lgf').onsubmit=async ev=>{ev.preventDefault();const e=$('#lge').value.trim(),p=$('#lgp').value;$('#lgb').disabled=true;
-    try{if(mode==='reg'){const n=$('#lgn').value.trim();if(!n)throw{message:'नाम डालें'};const r=await auth.createUserWithEmailAndPassword(e,p);
+    try{if(mode==='reg'){const n=$('#lgn').value.trim();if(!n)throw{message:'Enter name'};const r=await auth.createUserWithEmailAndPassword(e,p);
       await db.doc('users/'+r.user.uid).set({name:n,mobile:normMob($('#lgmo').value),email:e,role:'pending',active:true,createdAt:Date.now()});try{await r.user.sendEmailVerification()}catch(_){}}
       else await auth.signInWithEmailAndPassword(e,p)}
     catch(x){toast(x.message||x.code)}finally{$('#lgb').disabled=false}};
@@ -516,9 +516,9 @@ route();
     S.me=u.uid;S.email=u.email||'';S.owner=false;
     if((u.email||'').toLowerCase()===ADMIN_EMAIL){try{await u.reload();await u.getIdToken(true)}catch(_){}
       S.owner=!!auth.currentUser?.emailVerified;
-      if(!S.owner){$('#status').style.display='block';$('#status').innerHTML='Admin ईमेल अभी वेरिफ़ाई नहीं है — inbox में आया लिंक खोलें, फिर यह पेज रीफ़्रेश करें। <button class="btn s" id="vr">लिंक दोबारा भेजें</button>';$('#vr').onclick=()=>u.sendEmailVerification().then(()=>toast('लिंक भेजा गया'),x=>toast(x.message))}}
-    const timer=setTimeout(()=>{if(!S.loaded.leads){$('#status').style.display='block';$('#status').textContent='डेटा अभी नहीं पहुँच रहा — इंटरनेट जाँचें।'}},10000);
-    const err=e=>{clearTimeout(timer);$('#status').style.display='block';$('#status').textContent='डेटा लोड नहीं हुआ ('+(e.code||'error')+'). Admin की मंज़ूरी के बाद पेज रीफ़्रेश करें।'};
+      if(!S.owner){$('#status').style.display='block';$('#status').innerHTML='The Admin email is not verified yet — open the link sent to your inbox, then refresh this page. <button class="btn s" id="vr">Resend link</button>';$('#vr').onclick=()=>u.sendEmailVerification().then(()=>toast('Link sent'),x=>toast(x.message))}}
+    const timer=setTimeout(()=>{if(!S.loaded.leads){$('#status').style.display='block';$('#status').textContent='Data is not loading yet — check your internet.'}},10000);
+    const err=e=>{clearTimeout(timer);$('#status').style.display='block';$('#status').textContent='Data did not load ('+(e.code||'error')+'). Refresh the page after Admin approval.'};
     let started=false;
     const startWork=()=>{if(started)return;started=true;
       unsub.push(db.collection('users').onSnapshot(s=>{S.team=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>String(a.name).localeCompare(String(b.name)));S.loaded.team=1;later()},()=>{}));
