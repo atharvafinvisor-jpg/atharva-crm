@@ -310,13 +310,14 @@ function importForm(){
      else if(/city|branch|location|district|City/.test(x)){if(map.city==null)map.city=i}
      else if(/product|loan type|Product/.test(x)){if(map.product==null)map.product=i}
      else if(/amount|राशि/.test(x)){if(map.amount==null)map.amount=i}
-     else if(/source|Source/.test(x)){if(map.source==null)map.source=i}});lines.shift()}}
+     else if(/source|Source/.test(x)){if(map.source==null)map.source=i}
+     else if(/note|remark/.test(x)){if(map.notes==null)map.notes=i}});lines.shift()}}
    for(const line of lines){const c=sp(line);
     let mi=map&&map.mobile!=null&&normMob(c[map.mobile]).length===10?map.mobile:c.findIndex(x=>normMob(x).length===10);
     if(mi<0){bad++;continue}const mob=normMob(c[mi]);if(have.has(mob)){dup++;continue}have.add(mob);
     if(map){const g=k=>map[k]!=null?(c[map[k]]||'').trim():'';
      const name=[g('name'),g('first'),g('last')].filter(Boolean).join(' ').replace(/\s+/g,' ');
-     out.push({name,mobile:mob,city:g('city'),product:prodOf(g('product')),amount:+g('amount').replace(/[^\d.]/g,'')||'',source:$('#is').value||g('source')});continue}
+     out.push({name,mobile:mob,city:g('city'),product:prodOf(g('product')),amount:+g('amount').replace(/[^\d.]/g,'')||'',source:$('#is').value||g('source'),notes:g('notes')});continue}
     const rest=c.filter((_,i)=>i!==mi);const name=mi===0?'':c[0];const r2=mi===0?rest:rest.slice(1);
     out.push({name,mobile:mob,city:r2[0]||'',product:prodOf(r2[1]),amount:+String(r2[2]||'').replace(/[^\d.]/g,'')||'',source:$('#is').value||r2[3]||''})}
    return{out,dup,bad,map}};
