@@ -250,7 +250,7 @@ private fun HomeScreen(vm: AppViewModel) {
                 contentPadding = PaddingValues(12.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                items(list, key = { it.id }) { l -> LeadCard(l) { vm.openLeadId = l.id; vm.outcome = null } }
+                items(list, key = { it.id }) { l -> LeadCard(l, vm.isAdmin) { vm.openLeadId = l.id; vm.outcome = null } }
             }
         }
     }
@@ -286,7 +286,7 @@ private fun Stat(label: String, value: String, modifier: Modifier, hot: Boolean 
 }
 
 @Composable
-private fun LeadCard(l: Lead, onClick: () -> Unit) {
+private fun LeadCard(l: Lead, showNumber: Boolean, onClick: () -> Unit) {
     val overdue = l.nextFU.isNotEmpty() && l.nextFU < C.today() && !l.isClosed
     Card(
         Modifier.fillMaxWidth().clickable { onClick() }, shape = RoundedCornerShape(12.dp),
@@ -297,7 +297,7 @@ private fun LeadCard(l: Lead, onClick: () -> Unit) {
                 Text(l.name.ifEmpty { "No name" }, fontWeight = FontWeight.SemiBold, fontSize = 16.sp, modifier = Modifier.weight(1f))
                 Text(C.stageLabel(l.stage), fontSize = 12.sp, color = if (l.isClosed) Bad else Ink, fontWeight = FontWeight.Medium)
             }
-            Text("${l.mobile} · ${l.city}${if (l.product.isNotEmpty()) " · " + l.product.substringBefore(" - ") else ""}", color = Muted, fontSize = 13.sp)
+            Text("${if (showNumber) l.mobile else l.maskedMobile} · ${l.city}${if (l.product.isNotEmpty()) " · " + l.product.substringBefore(" - ") else ""}", color = Muted, fontSize = 13.sp)
             if (l.lastDisp.isNotEmpty() || l.nextFU.isNotEmpty()) {
                 Spacer(Modifier.height(4.dp))
                 Row {
@@ -324,7 +324,7 @@ private fun LeadScreen(vm: AppViewModel, l: Lead) {
             colors = TopAppBarDefaults.topAppBarColors(containerColor = Ink, titleContentColor = Color.White)
         )
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(14.dp)) {
-            Text(l.mobile, fontSize = 30.sp, fontWeight = FontWeight.SemiBold)
+            Text(if (vm.isAdmin) l.mobile else l.maskedMobile, fontSize = 30.sp, fontWeight = FontWeight.SemiBold)
             Text(
                 listOf(l.city, l.product, l.source, C.stageLabel(l.stage)).filter { it.isNotEmpty() }.joinToString(" · "),
                 color = Muted
@@ -332,7 +332,7 @@ private fun LeadScreen(vm: AppViewModel, l: Lead) {
             Spacer(Modifier.height(10.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(onClick = { vm.call(ctx, l) }, modifier = Modifier.weight(1f).height(52.dp)) { Text("📞 Call", fontSize = 16.sp) }
-                OutlinedButton(
+                if (vm.isAdmin) OutlinedButton(
                     onClick = { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/91${l.mobile}"))) },
                     modifier = Modifier.height(52.dp)
                 ) { Text("WhatsApp") }
@@ -502,7 +502,7 @@ private fun AutoDialDialog(vm: AppViewModel, next: Lead) {
     AlertDialog(
         onDismissRequest = { vm.nextCall = null },
         title = { Text("Next call in $left seconds") },
-        text = { Text("${next.name.ifEmpty { "No name" }}\n${next.mobile} · ${next.city}") },
+        text = { Text("${next.name.ifEmpty { "No name" }}\n${if (vm.isAdmin) next.mobile else next.maskedMobile} · ${next.city}") },
         confirmButton = { Button(onClick = { vm.call(ctx, next) }) { Text("Call now") } },
         dismissButton = { TextButton(onClick = { vm.nextCall = null; vm.autoDial = false }) { Text("Stop") } }
     )

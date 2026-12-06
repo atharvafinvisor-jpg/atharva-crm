@@ -96,6 +96,8 @@ class Lead(val id: String, private val m: Map<String, Any?>) {
     val lastCallAt get() = n("lastCallAt")
     val createdAt get() = n("createdAt")
     val isClosed get() = stage in C.CLOSED
+    /** Number as shown to telecallers: first 2 and last 2 digits only. */
+    val maskedMobile: String get() = if (mobile.length >= 4) mobile.take(2) + "xxxxxx" + mobile.takeLast(2) else "xxxxxxxxxx"
 
     @Suppress("UNCHECKED_CAST")
     val hist: List<Map<String, Any?>>
