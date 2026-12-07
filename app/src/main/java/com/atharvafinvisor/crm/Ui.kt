@@ -2,6 +2,7 @@
 
 package com.atharvafinvisor.crm
 
+import androidx.compose.ui.draw.clip
 import android.app.DatePickerDialog
 import android.app.TimePickerDialog
 import android.content.Intent
@@ -139,8 +140,13 @@ private fun AuthScreen(vm: AppViewModel) {
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Spacer(Modifier.height(24.dp))
-        Text("Atharva Finvisor", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = Ink)
+        Spacer(Modifier.height(8.dp))
+        androidx.compose.foundation.Image(
+            painter = androidx.compose.ui.res.painterResource(R.mipmap.logo),
+            contentDescription = "Atharva Finvisor",
+            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)),
+            contentScale = androidx.compose.ui.layout.ContentScale.FillWidth
+        )
         Text(if (register) "Create a new account" else "Log in to the telecalling CRM", color = Muted)
         if (register) {
             OutlinedTextField(name, { name = it }, label = { Text("Full name") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
@@ -177,6 +183,12 @@ private fun PendingScreen(vm: AppViewModel) {
         Modifier.fillMaxSize().padding(24.dp),
         verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally
     ) {
+        androidx.compose.foundation.Image(
+            painter = androidx.compose.ui.res.painterResource(R.mipmap.logo),
+            contentDescription = "Atharva Finvisor",
+            modifier = Modifier.fillMaxWidth(0.8f).clip(RoundedCornerShape(16.dp))
+        )
+        Spacer(Modifier.height(16.dp))
         Text("Hello ${vm.name}", fontSize = 22.sp, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(8.dp))
         Text(
