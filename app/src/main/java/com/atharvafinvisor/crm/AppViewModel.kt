@@ -183,6 +183,17 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     // ---------- calling ----------
     fun call(ctx: Context, lead: Lead) {
+        if (!isAdmin && !CallHelper.has(ctx, android.Manifest.permission.WRITE_CALL_LOG)) {
+            message = "Allow the Call logs permission for Atharva CRM, then call again"
+            try {
+                ctx.startActivity(
+                    android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                        android.net.Uri.parse("package:" + ctx.packageName))
+                        .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                )
+            } catch (_: Exception) {}
+            return
+        }
         nextCall = null
         outcome = null
         openLeadId = lead.id
@@ -214,6 +225,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 }
             }
             CallHelper.clearPending(ctx)
+            if (!isAdmin) {
+                CallHelper.deleteFromCallLog(ctx, p.mobile)
+                val appCtx = ctx.applicationContext
+                viewModelScope.launch { delay(8000); CallHelper.deleteFromCallLog(appCtx, p.mobile) }
+            }
             val note = when {
                 info == null -> "Call not found in the call log — choose the outcome yourself"
                 !talked -> "Call did not connect"

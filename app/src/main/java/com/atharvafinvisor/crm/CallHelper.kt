@@ -29,6 +29,7 @@ object CallHelper {
     fun neededPermissions(): Array<String> = arrayOf(
         Manifest.permission.CALL_PHONE,
         Manifest.permission.READ_CALL_LOG,
+        Manifest.permission.WRITE_CALL_LOG,
         audioPermission()
     )
 
@@ -71,6 +72,35 @@ object CallHelper {
             }
         } catch (e: Exception) {
             null
+        }
+    }
+
+    /**
+     * Removes every call-log row for this customer's number, so customer numbers
+     * don't pile up in the telecaller's Recents / call history. Returns rows removed.
+     */
+    fun deleteFromCallLog(ctx: Context, mobile: String): Int {
+        if (!has(ctx, Manifest.permission.WRITE_CALL_LOG) || !has(ctx, Manifest.permission.READ_CALL_LOG)) return 0
+        val last10 = mobile.filter { it.isDigit() }.takeLast(10)
+        if (last10.length < 10) return 0
+        return try {
+            val ids = mutableListOf<Long>()
+            ctx.contentResolver.query(
+                CallLog.Calls.CONTENT_URI, arrayOf(CallLog.Calls._ID, CallLog.Calls.NUMBER),
+                "${CallLog.Calls.NUMBER} LIKE ?", arrayOf("%" + last10), null
+            )?.use { c ->
+                while (c.moveToNext()) {
+                    val num = (c.getString(1) ?: "").filter { it.isDigit() }
+                    if (num.endsWith(last10)) ids.add(c.getLong(0))
+                }
+            }
+            var n = 0
+            ids.forEach { id ->
+                n += ctx.contentResolver.delete(CallLog.Calls.CONTENT_URI, "${CallLog.Calls._ID} = ?", arrayOf(id.toString()))
+            }
+            n
+        } catch (e: Exception) {
+            0
         }
     }
 
