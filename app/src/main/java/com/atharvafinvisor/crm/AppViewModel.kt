@@ -27,7 +27,8 @@ data class CallForm(
     val remark: String,
     val durationSec: Long,
     val recLink: String,
-    val stageOverride: String
+    val stageOverride: String,
+    val product: String = ""
 )
 
 class AppViewModel(app: Application) : AndroidViewModel(app) {
@@ -122,6 +123,16 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         busy = true
         try { auth.signInWithEmailAndPassword(em.trim(), pass).await() }
         catch (e: Exception) { message = "Login failed: " + e.localizedMessage }
+        busy = false
+    }
+
+    fun resetPassword(em: String) = viewModelScope.launch {
+        if (em.isBlank() || !em.contains("@")) { message = "Enter your email first, then tap Forgot password"; return@launch }
+        busy = true
+        try {
+            auth.sendPasswordResetEmail(em.trim()).await()
+            message = "Password reset email sent to ${em.trim()}. Check inbox and spam."
+        } catch (e: Exception) { message = "Could not send reset email: " + e.localizedMessage }
         busy = false
     }
 
@@ -251,7 +262,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
             val entry = hashMapOf<String, Any?>(
                 "at" to at, "lead" to lead.id, "name" to lead.name, "mobile" to lead.mobile,
-                "product" to lead.product, "conn" to f.connected, "disp" to f.disp,
+                "product" to f.product.ifEmpty { lead.product }, "conn" to f.connected, "disp" to f.disp,
                 "int" to interest, "fu" to f.followUp, "rec" to (rec != null), "durSec" to f.durationSec
             )
             db.collection("calllog").document(t + "__" + u).set(
@@ -270,6 +281,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 "nextFU" to (if (closed) "" else f.followUp), "fuTime" to (if (closed) "" else f.followUpTime),
                 "attempts" to FieldValue.increment(1), "hist" to (listOf(h) + lead.hist.take(79))
             )
+            if (f.product.isNotEmpty() && f.product != lead.product) upd["product"] = f.product
             if (stage == "Login" && lead.s("loginDate").isEmpty()) upd["loginDate"] = t
             db.collection("leads").document(lead.id).update(upd).await()
 

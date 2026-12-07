@@ -162,6 +162,9 @@ private fun AuthScreen(vm: AppViewModel) {
             onClick = { if (register) vm.register(name, mobile, email, pass) else vm.login(email, pass) },
             enabled = !vm.busy, modifier = Modifier.fillMaxWidth().height(52.dp)
         ) { Text(if (vm.busy) "Please wait…" else if (register) "Register" else "Login") }
+        if (!register) TextButton(onClick = { vm.resetPassword(email) }, modifier = Modifier.fillMaxWidth()) {
+            Text("Forgot password?", color = Ink)
+        }
         TextButton(onClick = { register = !register }, modifier = Modifier.fillMaxWidth()) {
             Text(if (register) "Already have an account? Log in" else "New user? Register", color = Ink)
         }
@@ -390,12 +393,20 @@ private fun OutcomeForm(vm: AppViewModel, l: Lead) {
     var remark by remember(o) { mutableStateOf("") }
     var link by remember(o) { mutableStateOf("") }
     var stage by remember(o) { mutableStateOf("") }
+    var product by remember(o, l.id) { mutableStateOf(l.product) }
     var stageMenu by remember { mutableStateOf(false) }
 
     Card(shape = RoundedCornerShape(12.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text("Call outcome", fontWeight = FontWeight.Bold, fontSize = 16.sp)
             if (o != null) Text(o.note, color = if (o.connected == true) Ok else Accent, fontWeight = FontWeight.Medium)
+
+            Text("Customer profile", color = Muted, fontSize = 13.sp)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                C.PROFILES.forEach { (k, lab) ->
+                    FilterChip(selected = product == k, onClick = { product = if (product == k) "" else k }, label = { Text(lab) })
+                }
+            }
 
             Text("Call connected?", color = Muted, fontSize = 13.sp)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -481,7 +492,7 @@ private fun OutcomeForm(vm: AppViewModel, l: Lead) {
                     if (disp.isEmpty()) { vm.message = "Choose the call outcome"; return@Button }
                     if (link.isNotEmpty() && !link.startsWith("https://")) { vm.message = "Link must start with https://"; return@Button }
                     vm.saveCall(
-                        l, CallForm(c, disp, interest, fu, ft, remark.trim(), o?.durationSec ?: 0L, link.trim(), stage)
+                        l, CallForm(c, disp, interest, fu, ft, remark.trim(), o?.durationSec ?: 0L, link.trim(), stage, product)
                     ) { vm.openLeadId = null }
                 },
                 enabled = !vm.busy, modifier = Modifier.fillMaxWidth().height(52.dp),
