@@ -388,14 +388,40 @@ V.pipeline={shell:()=>`<div class="vh"><div><h2>Login · Approval · Disbursal</
 
 /* ---------- team ---------- */
 V.team={shell:()=>`<div class="vh"><div><h2>Team</h2><div class="mut">Telecallers, team leaders and sub-DSAs. Admins and Team Leaders can allot data and see everyone's reports.</div></div></div>
-  <div class="card" style="margin-bottom:12px"><h3>How to add a new member</h3><p class="mut" style="margin:6px 0 0">A telecaller creates their own account with "Register" in the Android app or on this website. They will appear here as <b>pending</b> — set their role to "Telecaller" and they start getting leads.</p></div>
+  <div class="card" style="margin-bottom:12px" id="tadd" hidden><h3>Add a new telecaller</h3><p class="mut" style="margin:6px 0 10px">Enter their details. They get an email to set their own password, then log in to the app with that email.</p>
+   <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center"><input id="tan" placeholder="Full name" style="flex:1 1 160px"><input id="tam" placeholder="Mobile" inputmode="numeric" style="flex:1 1 130px"><input id="tae" type="email" placeholder="Email (full, e.g. name@gmail.com)" style="flex:2 1 220px"><select id="tar" style="flex:0 1 140px"><option>Telecaller</option><option>Sub-DSA</option></select><button class="btn" id="tab">Add telecaller</button></div></div>
+  <div class="card" style="margin-bottom:12px"><h3>Or: they register themselves</h3><p class="mut" style="margin:6px 0 0">A telecaller can also tap "Register" in the Android app. They appear here as <b>pending</b> — set their role to "Telecaller" and they start getting leads.</p></div>
   <div class="card" style="padding:6px 10px" id="tlst"></div>`,
  body(){const t=today(),C=calls().filter(c=>c.date===t);
   $('#tlst').innerHTML=S.team.length?`<div class="scroll"><table class="stack"><thead><tr><th>Name</th><th>Role</th><th>Mobile</th><th>Team leader</th><th class="r">Open leads</th><th class="r">Calls today</th><th>Status</th>${isAdmin()?'<th></th>':''}</tr></thead><tbody>${S.team.map(m=>`<tr><td><b>${esc(m.name)}</b></td><td>${isAdmin()?`<select data-role="${esc(m.id)}" style="min-height:34px;padding:4px">${opts(ROLES,m.role)}</select>`:esc(m.role)}</td><td class="num">${esc(m.mobile)}</td><td>${esc(m.tl?mname(m.tl):'')}</td><td class="r num">${S.leads.filter(l=>l.assignedTo===m.id&&!CLOSED.includes(l.stage)).length}</td><td class="r num">${C.filter(c=>c.agent===m.id).length}</td><td>${m.active===false?'<span class="tag" style="color:var(--bad)">Inactive</span>':'<span class="tag" style="color:var(--ok)">Active</span>'}</td>${isAdmin()?`<td><button class="btn s" data-tog="${esc(m.id)}">${m.active===false?'Activate':'Deactivate'}</button></td>`:''}</tr>`).join('')}</tbody></table></div>`:'<div class="empty">No members yet</div>';
   const save=async(id,u)=>{try{await S.db.doc('users/'+id).update(u);toast('Team updated')}catch(e){toast('Not saved: '+(e.message||e.code))}};
   document.querySelectorAll('[data-tog]').forEach(b=>b.onclick=()=>{const m=member(b.dataset.tog);save(b.dataset.tog,{active:m.active===false})});
   document.querySelectorAll('[data-role]').forEach(s=>s.onchange=()=>save(s.dataset.role,{role:s.value}));
+  const ta=$('#tadd');if(ta){ta.hidden=!isAdmin();$('#tab').onclick=addMember}
  }};
+async function addMember(){
+  const n=$('#tan').value.trim(),m=normMob($('#tam').value),e=$('#tae').value.trim().toLowerCase(),r=$('#tar').value,b=$('#tab');
+  if(!n)return toast('Enter the full name');
+  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e))return toast('Enter a full email address, e.g. name@gmail.com');
+  if(S.team.some(x=>String(x.email||'').toLowerCase()===e))return toast('This email is already in the team');
+  b.disabled=true;b.textContent='Adding…';
+  const sec=firebase.apps.find(a=>a.name==='adder')||firebase.initializeApp(window.FIREBASE_CONFIG,'adder');
+  try{
+    await sec.auth().setPersistence(firebase.auth.Auth.Persistence.NONE);
+    const a=new Uint8Array(24);crypto.getRandomValues(a);const tmp=Array.from(a,x=>('0'+x.toString(16)).slice(-2)).join('')+'Aa1!';
+    const cr=await sec.auth().createUserWithEmailAndPassword(e,tmp);
+    await sec.firestore().doc('users/'+cr.user.uid).set({name:n,mobile:m,email:e,role:'pending',active:true,createdAt:Date.now(),addedBy:S.me||''});
+    await sec.auth().sendPasswordResetEmail(e);
+    await sec.auth().signOut();
+    await S.db.doc('users/'+cr.user.uid).update({role:r});
+    $('#tan').value=$('#tam').value=$('#tae').value='';
+    toast(n+' added as '+r+'. A "set password" email was sent to '+e);
+  }catch(err){
+    try{await sec.auth().signOut()}catch(_){}
+    const c=err.code||'';
+    toast(c==='auth/email-already-in-use'?'This email already has an account. Ask them to log in, or check the list below for a pending member.':c==='auth/invalid-email'?'That email address is not valid':'Not added: '+(err.message||c));
+  }finally{b.disabled=false;b.textContent='Add telecaller'}
+}
 
 /* ---------- lead drawer ---------- */
 function openLead(id){S.open=id;S.cf={};const l=S.leads.find(x=>x.id===id);if(!l)return;
