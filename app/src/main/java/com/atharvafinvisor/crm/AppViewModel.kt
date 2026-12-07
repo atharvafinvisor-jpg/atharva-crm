@@ -9,6 +9,7 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.firestore.AggregateSource
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.ListenerRegistration
@@ -60,6 +61,20 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     var nextCall by mutableStateOf<Lead?>(null)
     var checkingCall by mutableStateOf(false)
 
+    // ---- Admin: team view ----
+    data class Member(val id: String, val name: String, val role: String, val mobile: String, val active: Boolean)
+    var showTeam by mutableStateOf(false)
+    var team by mutableStateOf<List<Member>>(emptyList())
+        private set
+    var teamCalls by mutableStateOf<Map<String, List<Map<String, Any?>>>>(emptyMap())
+        private set
+    var leadCounts by mutableStateOf<Map<String, Long>>(emptyMap())
+        private set
+    var countsLoading by mutableStateOf(false)
+        private set
+    private val teamRegs = mutableListOf<ListenerRegistration>()
+    private var teamDay = ""
+
     val name: String get() = (profile?.get("name") as? String).orEmpty().ifEmpty { email }
     val role: String get() = (profile?.get("role") as? String).orEmpty()
     val approved: Boolean
@@ -82,6 +97,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         listeningFor = u
         regs.forEach { it.remove() }
         regs.clear()
+        teamRegs.forEach { it.remove() }; teamRegs.clear(); teamDay = ""
+        showTeam = false; team = emptyList(); teamCalls = emptyMap(); leadCounts = emptyMap()
         profile = null; profileLoaded = false; leads = emptyList(); leadsLoaded = false; todayCalls = emptyList()
         if (u == null) return
         ownerVerified = false
@@ -311,7 +328,54 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         busy = false
     }
 
+    fun openTeam() {
+        if (!isAdmin) return
+        showTeam = true
+        val t = C.today()
+        if (teamDay != t) {
+            teamRegs.forEach { it.remove() }; teamRegs.clear(); teamDay = t
+            teamRegs += db.collection("users").addSnapshotListener { s, e ->
+                if (e != null) { message = "Team did not load: " + e.localizedMessage; return@addSnapshotListener }
+                team = s?.documents?.map {
+                    Member(
+                        it.id, it.getString("name").orEmpty().ifEmpty { it.getString("email").orEmpty() },
+                        it.getString("role").orEmpty(), it.getString("mobile").orEmpty(), it.getBoolean("active") != false
+                    )
+                }?.sortedWith(compareBy({ it.role == "pending" }, { it.name.lowercase() })) ?: emptyList()
+                refreshCounts()
+            }
+            teamRegs += db.collection("calllog").whereEqualTo("date", t).addSnapshotListener { s, e ->
+                if (e != null) return@addSnapshotListener
+                val m = mutableMapOf<String, List<Map<String, Any?>>>()
+                s?.documents?.forEach { d ->
+                    val agent = d.getString("agent") ?: d.id.substringAfter("__")
+                    @Suppress("UNCHECKED_CAST")
+                    m[agent] = (d.get("entries") as? List<*>)?.mapNotNull { it as? Map<String, Any?> } ?: emptyList()
+                }
+                teamCalls = m
+            }
+        } else refreshCounts()
+    }
+
+    /** Number of leads with each member, plus unallotted ("") — uses cheap count queries. */
+    fun refreshCounts() = viewModelScope.launch {
+        if (!isAdmin || countsLoading) return@launch
+        countsLoading = true
+        try {
+            val out = mutableMapOf<String, Long>()
+            (team.map { it.id } + "").forEach { id ->
+                out[id] = db.collection("leads").whereEqualTo("assignedTo", id).count()
+                    .get(AggregateSource.SERVER).await().count
+            }
+            leadCounts = out
+        } catch (e: Exception) {
+            message = "Lead counts did not load: " + e.localizedMessage
+        }
+        countsLoading = false
+    }
+
     override fun onCleared() {
+        teamRegs.forEach { it.remove() }
         regs.forEach { it.remove() }
         super.onCleared()
     }

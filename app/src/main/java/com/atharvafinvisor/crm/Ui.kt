@@ -106,6 +106,7 @@ fun AppRoot(vm: AppViewModel) {
                 !vm.profileLoaded -> Loading("Loading profile…")
                 !vm.approved -> PendingScreen(vm)
                 vm.openLeadId != null && vm.lead(vm.openLeadId) != null -> LeadScreen(vm, vm.lead(vm.openLeadId)!!)
+                vm.showTeam && vm.isAdmin -> TeamScreen(vm)
                 else -> HomeScreen(vm)
             }
             if (vm.checkingCall) Loading("Checking the call details…", overlay = true)
@@ -226,6 +227,7 @@ private fun HomeScreen(vm: AppViewModel) {
                 }
             },
             actions = {
+                if (vm.isAdmin) TextButton(onClick = { vm.openTeam() }) { Text("Team", color = Color.White) }
                 if (vm.isAdmin && BuildConfig.WEB_URL.isNotEmpty()) {
                     TextButton(onClick = {
                         ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(BuildConfig.WEB_URL)))
@@ -268,6 +270,84 @@ private fun HomeScreen(vm: AppViewModel) {
                 items(list, key = { it.id }) { l -> LeadCard(l, vm.isAdmin) { vm.openLeadId = l.id; vm.outcome = null } }
             }
         }
+    }
+}
+
+// ---------------- admin: team ----------------
+@Composable
+private fun TeamScreen(vm: AppViewModel) {
+    BackHandler { vm.showTeam = false }
+    val all = vm.teamCalls.values.flatten()
+    Column(Modifier.fillMaxSize()) {
+        TopAppBar(
+            title = {
+                Column {
+                    Text("Team today", fontWeight = FontWeight.Bold)
+                    Text(C.shortDate(C.today()), fontSize = 12.sp, color = Color(0xFFB9BEC6))
+                }
+            },
+            navigationIcon = { TextButton(onClick = { vm.showTeam = false }) { Text("←", color = Color.White, fontSize = 20.sp) } },
+            actions = {
+                TextButton(onClick = { vm.refreshCounts() }) {
+                    Text(if (vm.countsLoading) "Loading…" else "Refresh", color = Color.White)
+                }
+            },
+            colors = TopAppBarDefaults.topAppBarColors(containerColor = Ink, titleContentColor = Color.White)
+        )
+        Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Stat("Calls", all.size.toString(), Modifier.weight(1f))
+            Stat("Connected", all.count { it["conn"] == true }.toString(), Modifier.weight(1f))
+            Stat("Interested", all.count { it["disp"] == "Interested" || it["int"] == "yes" }.toString(), Modifier.weight(1f))
+            Stat("Unallotted", (vm.leadCounts[""] ?: 0L).toString(), Modifier.weight(1f), hot = true)
+        }
+        if (vm.team.isEmpty()) {
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("Loading team…", color = Muted) }
+        } else LazyColumn(
+            contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            items(vm.team, key = { it.id }) { m -> MemberCard(vm, m) }
+        }
+    }
+}
+
+@Composable
+private fun MemberCard(vm: AppViewModel, m: AppViewModel.Member) {
+    val c = vm.teamCalls[m.id].orEmpty()
+    val conn = c.count { it["conn"] == true }
+    val intr = c.count { it["disp"] == "Interested" || it["int"] == "yes" }
+    val talk = c.sumOf { (it["durSec"] as? Number)?.toLong() ?: 0L }
+    val last = c.maxOfOrNull { (it["at"] as? Number)?.toLong() ?: 0L } ?: 0L
+    Card(shape = RoundedCornerShape(12.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
+        Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(m.name, fontWeight = FontWeight.SemiBold, fontSize = 16.sp, modifier = Modifier.weight(1f))
+                Text(
+                    if (!m.active) "Inactive" else m.role.ifEmpty { "—" },
+                    fontSize = 12.sp, color = if (!m.active || m.role == "pending") Bad else Muted
+                )
+            }
+            if (m.mobile.isNotEmpty()) Text(m.mobile, fontSize = 13.sp, color = Muted)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Mini("Leads", (vm.leadCounts[m.id] ?: 0L).toString(), Modifier.weight(1f))
+                Mini("Calls", c.size.toString(), Modifier.weight(1f))
+                Mini("Connected", conn.toString(), Modifier.weight(1f))
+                Mini("Interested", intr.toString(), Modifier.weight(1f))
+            }
+            Text(
+                if (c.isEmpty()) "No calls today"
+                else "Talk time ${AppViewModel.fmtDur(talk)} · last call ${C.timeOf(last)}",
+                fontSize = 12.sp, color = Muted
+            )
+        }
+    }
+}
+
+@Composable
+private fun Mini(label: String, value: String, modifier: Modifier) {
+    Column(modifier.background(Alu, RoundedCornerShape(8.dp)).padding(horizontal = 8.dp, vertical = 6.dp)) {
+        Text(label, fontSize = 10.sp, color = Muted)
+        Text(value, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = Ink)
     }
 }
 
