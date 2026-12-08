@@ -106,6 +106,7 @@ fun AppRoot(vm: AppViewModel) {
                 !vm.profileLoaded -> Loading("Loading profile…")
                 !vm.approved -> PendingScreen(vm)
                 vm.openLeadId != null && vm.lead(vm.openLeadId) != null -> LeadScreen(vm, vm.lead(vm.openLeadId)!!)
+                vm.showAdminWeb && vm.isAdmin -> AdminWebScreen(vm)
                 vm.showTeam && vm.isAdmin -> TeamScreen(vm)
                 else -> HomeScreen(vm)
             }
@@ -230,7 +231,7 @@ private fun HomeScreen(vm: AppViewModel) {
                 if (vm.isAdmin) TextButton(onClick = { vm.openTeam() }) { Text("Team", color = Color.White) }
                 if (vm.isAdmin && BuildConfig.WEB_URL.isNotEmpty()) {
                     TextButton(onClick = {
-                        ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(BuildConfig.WEB_URL)))
+                        vm.showAdminWeb = true
                     }) { Text("Admin", color = Color.White) }
                 }
                 TextButton(onClick = { vm.logout() }) { Text("Log out", color = Color(0xFFB9BEC6)) }
@@ -270,6 +271,74 @@ private fun HomeScreen(vm: AppViewModel) {
                 items(list, key = { it.id }) { l -> LeadCard(l, vm.isAdmin) { vm.openLeadId = l.id; vm.outcome = null } }
             }
         }
+    }
+}
+
+// ---------------- admin: website inside the app ----------------
+@android.annotation.SuppressLint("SetJavaScriptEnabled")
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun AdminWebScreen(vm: AppViewModel) {
+    var web by remember { mutableStateOf<android.webkit.WebView?>(null) }
+    var fileCb by remember { mutableStateOf<android.webkit.ValueCallback<Array<Uri>>?>(null) }
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
+        fileCb?.onReceiveValue(android.webkit.WebChromeClient.FileChooserParams.parseResult(r.resultCode, r.data))
+        fileCb = null
+    }
+    BackHandler {
+        val w = web
+        if (w != null && w.canGoBack()) w.goBack() else vm.showAdminWeb = false
+    }
+    Column(Modifier.fillMaxSize()) {
+        TopAppBar(
+            title = { Text("Admin", fontWeight = FontWeight.Bold) },
+            navigationIcon = { TextButton(onClick = { vm.showAdminWeb = false }) { Text("←", color = Color.White, fontSize = 20.sp) } },
+            actions = { TextButton(onClick = { web?.reload() }) { Text("Reload", color = Color.White) } },
+            colors = TopAppBarDefaults.topAppBarColors(containerColor = Ink, titleContentColor = Color.White)
+        )
+        androidx.compose.ui.viewinterop.AndroidView(
+            factory = { c ->
+                android.webkit.WebView(c).apply {
+                    settings.javaScriptEnabled = true
+                    settings.domStorageEnabled = true
+                    settings.databaseEnabled = true
+                    settings.useWideViewPort = true
+                    settings.loadWithOverviewMode = true
+                    settings.builtInZoomControls = true
+                    settings.displayZoomControls = false
+                    webViewClient = object : android.webkit.WebViewClient() {
+                        override fun shouldOverrideUrlLoading(
+                            view: android.webkit.WebView, request: android.webkit.WebResourceRequest
+                        ): Boolean {
+                            val u = request.url
+                            val h = u.host.orEmpty()
+                            val inApp = (u.scheme == "https" || u.scheme == "http") &&
+                                (h.endsWith("github.io") || h.contains("firebase") || h.contains("googleapis") || h.contains("gstatic"))
+                            if (inApp) return false
+                            try { c.startActivity(Intent(Intent.ACTION_VIEW, u)) } catch (_: Exception) { }
+                            return true
+                        }
+                    }
+                    webChromeClient = object : android.webkit.WebChromeClient() {
+                        override fun onShowFileChooser(
+                            view: android.webkit.WebView?, cb: android.webkit.ValueCallback<Array<Uri>>?,
+                            params: FileChooserParams?
+                        ): Boolean {
+                            fileCb?.onReceiveValue(null)
+                            fileCb = cb
+                            return try {
+                                picker.launch(params!!.createIntent()); true
+                            } catch (_: Exception) {
+                                fileCb = null; false
+                            }
+                        }
+                    }
+                    loadUrl(BuildConfig.WEB_URL)
+                    web = this
+                }
+            },
+            modifier = Modifier.fillMaxSize()
+        )
     }
 }
 

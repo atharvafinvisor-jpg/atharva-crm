@@ -64,6 +64,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     // ---- Admin: team view ----
     data class Member(val id: String, val name: String, val role: String, val mobile: String, val active: Boolean)
     var showTeam by mutableStateOf(false)
+    var showAdminWeb by mutableStateOf(false)
     var team by mutableStateOf<List<Member>>(emptyList())
         private set
     var teamCalls by mutableStateOf<Map<String, List<Map<String, Any?>>>>(emptyMap())
@@ -98,7 +99,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         regs.forEach { it.remove() }
         regs.clear()
         teamRegs.forEach { it.remove() }; teamRegs.clear(); teamDay = ""
-        showTeam = false; team = emptyList(); teamCalls = emptyMap(); leadCounts = emptyMap()
+        showTeam = false; showAdminWeb = false; team = emptyList(); teamCalls = emptyMap(); leadCounts = emptyMap()
         profile = null; profileLoaded = false; leads = emptyList(); leadsLoaded = false; todayCalls = emptyList()
         if (u == null) return
         ownerVerified = false
