@@ -139,7 +139,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun login(em: String, pass: String) = viewModelScope.launch {
         if (em.isBlank() || pass.isBlank()) { message = "Enter email and password"; return@launch }
         busy = true
-        try { auth.signInWithEmailAndPassword(em.trim(), pass).await() }
+        try { auth.signInWithEmailAndPassword(cleanEmail(em), pass).await() }
         catch (e: Exception) { message = "Login failed: " + e.localizedMessage }
         busy = false
     }
@@ -148,8 +148,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         if (em.isBlank() || !em.contains("@")) { message = "Enter your email first, then tap Forgot password"; return@launch }
         busy = true
         try {
-            auth.sendPasswordResetEmail(em.trim()).await()
-            message = "Password reset email sent to ${em.trim()}. Check inbox and spam."
+            auth.sendPasswordResetEmail(cleanEmail(em)).await()
+            message = "Password reset email sent to ${cleanEmail(em)}. Check inbox and spam."
         } catch (e: Exception) { message = "Could not send reset email: " + e.localizedMessage }
         busy = false
     }
@@ -160,12 +160,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
         busy = true
         try {
-            val res = auth.createUserWithEmailAndPassword(em.trim(), pass).await()
+            val res = auth.createUserWithEmailAndPassword(cleanEmail(em), pass).await()
             val u = res.user?.uid ?: throw IllegalStateException("no user")
             db.collection("users").document(u).set(
                 mapOf(
                     "name" to nm.trim(), "mobile" to mobile.filter { it.isDigit() }.takeLast(10),
-                    "email" to em.trim(), "role" to "pending",
+                    "email" to cleanEmail(em), "role" to "pending",
                     "active" to true, "createdAt" to System.currentTimeMillis()
                 )
             ).await()
@@ -382,6 +382,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     companion object {
+        /** Strips spaces and invisible characters keyboards sometimes insert, and lower-cases. */
+        fun cleanEmail(s: String): String = s.lowercase().filter { it.isLetterOrDigit() && it.code < 128 || it in "@._+-" }
         fun fmtDur(sec: Long): String = if (sec < 60) "${sec}s" else "${sec / 60}m ${sec % 60}s"
     }
 }

@@ -158,8 +158,8 @@ private fun AuthScreen(vm: AppViewModel) {
             )
         }
         OutlinedTextField(
-            email, { email = it }, label = { Text("Email") }, modifier = Modifier.fillMaxWidth(), singleLine = true,
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email)
+            email, { email = AppViewModel.cleanEmail(it) }, label = { Text("Email") }, modifier = Modifier.fillMaxWidth(), singleLine = true,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, autoCorrect = false)
         )
         OutlinedTextField(
             pass, { pass = it }, label = { Text("Password") }, modifier = Modifier.fillMaxWidth(), singleLine = true,
