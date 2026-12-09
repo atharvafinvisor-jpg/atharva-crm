@@ -237,7 +237,7 @@ V.calling={shell:()=>`<div class="vh"><div><h2>My calling list</h2><div class="m
   if($('#qa'))$('#qa').onchange=e=>{S.q.agent=e.target.value;render(false)};
   const mine=S.leads.filter(l=>l.assignedTo===ag);
   const sets={fu:['Today / overdue follow-ups',mine.filter(l=>!CLOSED.includes(l.stage)&&l.nextFU&&l.nextFU<=t).sort((a,b)=>(a.nextFU+(a.fuTime||'')).localeCompare(b.nextFU+(b.fuTime||'')))],
-   nw:['New (not called)',mine.filter(l=>!l.attempts&&!CLOSED.includes(l.stage)).sort((a,b)=>(a.createdAt||0)-(b.createdAt||0))],
+   nw:['New (not called)',mine.filter(l=>!l.attempts&&!CLOSED.includes(l.stage)).sort((a,b)=>(String(b.product||'').startsWith('DL')-String(a.product||'').startsWith('DL'))||(a.createdAt||0)-(b.createdAt||0))],
    up:['Upcoming follow-ups',mine.filter(l=>!CLOSED.includes(l.stage)&&l.nextFU>t).sort((a,b)=>a.nextFU.localeCompare(b.nextFU))],
    all:['All my leads',mine.slice().sort((a,b)=>(b.lastCallAt||0)-(a.lastCallAt||0))]};
   $('#qt').innerHTML=Object.entries(sets).map(([k,[l,a]])=>`<button class="chip${k===S.q.tab?' on':''}" data-q="${k}">${esc(l)} <b class="num">${a.length}</b></button>`).join('');
