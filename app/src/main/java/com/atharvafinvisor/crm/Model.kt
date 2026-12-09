@@ -29,7 +29,7 @@ object C {
     // Customer profile (product). Values match the web CRM's product list.
     val PROFILES = listOf(
         "DL - Doctor Loan" to "Doctor loan", "CA Loan" to "CA", "BL - Business Loan" to "BL",
-        "LAP" to "LAP", "HL - Home Loan" to "HL"
+        "LAP" to "LAP", "HL - Home Loan" to "HL", "PL - Personal Loan" to "PL"
     )
 
     // Same keys as the web CRM so both read the same data.
