@@ -189,7 +189,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         return leads.filter { !it.isClosed && it.nextFU.isNotEmpty() && it.nextFU <= t }
             .sortedBy { it.nextFU + it.fuTime }
     }
-    fun fresh(): List<Lead> = leads.filter { it.attempts == 0L && !it.isClosed }.sortedBy { it.createdAt }
+    // Doctor-loan (DL) leads are called first, then the rest in import order.
+    fun fresh(): List<Lead> = leads.filter { it.attempts == 0L && !it.isClosed }
+        .sortedWith(compareBy({ !it.product.startsWith("DL") }, { it.createdAt }))
     fun upcoming(): List<Lead> {
         val t = C.today()
         return leads.filter { !it.isClosed && it.nextFU > t }.sortedBy { it.nextFU + it.fuTime }
