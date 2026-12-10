@@ -10,6 +10,9 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.AggregateSource
+import com.google.firebase.firestore.SetOptions
+import android.graphics.Bitmap
+import kotlin.math.roundToLong
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.ListenerRegistration
@@ -65,6 +68,18 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     data class Member(val id: String, val name: String, val role: String, val mobile: String, val active: Boolean)
     var showTeam by mutableStateOf(false)
     var showAdminWeb by mutableStateOf(false)
+
+    // ---- Attendance ----
+    var showAttendance by mutableStateOf(false)
+    var showProfile by mutableStateOf(false)
+    var offices by mutableStateOf(Attend.DEFAULT_OFFICES)
+        private set
+    var myAtt by mutableStateOf<Map<String, Any?>?>(null)
+        private set
+    var myAttHistory by mutableStateOf<List<Map<String, Any?>>>(emptyList())
+        private set
+    var attBusy by mutableStateOf(false)
+        private set
     var team by mutableStateOf<List<Member>>(emptyList())
         private set
     var teamCalls by mutableStateOf<Map<String, List<Map<String, Any?>>>>(emptyMap())
@@ -99,7 +114,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         regs.forEach { it.remove() }
         regs.clear()
         teamRegs.forEach { it.remove() }; teamRegs.clear(); teamDay = ""
-        showTeam = false; showAdminWeb = false; team = emptyList(); teamCalls = emptyMap(); leadCounts = emptyMap()
+        showTeam = false; showAdminWeb = false; showAttendance = false; showProfile = false; myAtt = null; myAttHistory = emptyList(); team = emptyList(); teamCalls = emptyMap(); leadCounts = emptyMap()
         profile = null; profileLoaded = false; leads = emptyList(); leadsLoaded = false; todayCalls = emptyList()
         if (u == null) return
         ownerVerified = false
@@ -128,6 +143,23 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             if (e != null) { message = "Leads did not load: " + e.localizedMessage; return@addSnapshotListener }
             leads = s?.documents?.map { Lead(it.id, it.data ?: emptyMap()) } ?: emptyList()
             leadsLoaded = true
+        }
+        regs += db.collection("settings").document("offices").addSnapshotListener { s, e ->
+            if (e != null) return@addSnapshotListener
+            @Suppress("UNCHECKED_CAST")
+            val list = (s?.get("list") as? List<*>)?.mapNotNull { it as? Map<String, Any?> }?.mapNotNull {
+                val lat = (it["lat"] as? Number)?.toDouble() ?: return@mapNotNull null
+                val lng = (it["lng"] as? Number)?.toDouble() ?: return@mapNotNull null
+                Office(it["name"] as? String ?: "Office", lat, lng, (it["radius"] as? Number)?.toDouble() ?: 300.0)
+            }
+            offices = if (list.isNullOrEmpty()) Attend.DEFAULT_OFFICES else list
+        }
+        regs += db.collection("attendance").document(C.today() + "__" + u).addSnapshotListener { s, e ->
+            if (e == null) myAtt = s?.data
+        }
+        regs += db.collection("attendance").whereEqualTo("uid", u).addSnapshotListener { s, e ->
+            if (e == null) myAttHistory = s?.documents?.mapNotNull { it.data }
+                ?.sortedByDescending { it["date"] as? String ?: "" }?.take(31) ?: emptyList()
         }
         regs += db.collection("calllog").document(C.today() + "__" + u).addSnapshotListener { s, e ->
             if (e != null) return@addSnapshotListener
@@ -329,6 +361,77 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             message = "Not saved: " + e.localizedMessage
         }
         busy = false
+    }
+
+    /** Check in or out ("in" / "out") with a selfie and the phone's location. */
+    fun markAttendance(ctx: Context, kind: String, selfie: Bitmap) = viewModelScope.launch {
+        val u = uid ?: return@launch
+        attBusy = true
+        try {
+            val loc = Attend.currentLocation(ctx)
+            if (loc == null) {
+                message = "Location not found. Turn on Location (GPS) and try again."
+                return@launch
+            }
+            val near = Attend.nearest(loc, offices)
+            val dist = near?.second ?: -1.0
+            val ok = near != null && dist <= near.first.radius
+            val entry = mapOf(
+                "at" to System.currentTimeMillis(), "lat" to loc.latitude, "lng" to loc.longitude,
+                "acc" to loc.accuracy.toDouble(), "office" to (near?.first?.name ?: ""),
+                "dist" to dist.roundToLong(), "inOffice" to ok, "mock" to Attend.isMock(loc),
+                "photo" to Attend.toBase64(selfie)
+            )
+            val t = C.today()
+            db.collection("attendance").document(t + "__" + u)
+                .set(mapOf("uid" to u, "name" to name, "date" to t, kind to entry), SetOptions.merge()).await()
+            val what = if (kind == "in") "Checked in" else "Checked out"
+            message = if (ok) "$what at ${near!!.first.name}"
+            else "$what, but you are ${dist.roundToLong()} m away from ${near?.first?.name ?: "the office"}"
+        } catch (e: Exception) {
+            message = "Attendance not saved: " + e.localizedMessage
+        } finally {
+            attBusy = false
+        }
+    }
+
+    fun prof(k: String): String = (profile?.get(k) as? String).orEmpty()
+
+    /** Employee updates their own mobile, home address and photo. Code, role and office are set by the admin. */
+    fun saveProfile(mobile: String, address: String, photo: Bitmap?) = viewModelScope.launch {
+        val u = uid ?: return@launch
+        val m = mobile.filter { it.isDigit() }.takeLast(10)
+        if (m.length != 10) { message = "Enter a 10-digit mobile number"; return@launch }
+        attBusy = true
+        try {
+            val upd = mutableMapOf<String, Any>("mobile" to m, "address" to address.trim())
+            if (photo != null) upd["photo"] = Attend.toBase64(photo, 320)
+            db.collection("users").document(u).update(upd).await()
+            message = "Profile saved"
+        } catch (e: Exception) {
+            message = "Profile not saved: " + e.localizedMessage
+        } finally {
+            attBusy = false
+        }
+    }
+
+    /** Admin: save the phone's current position as an office location. */
+    fun setOfficeHere(ctx: Context, officeName: String) = viewModelScope.launch {
+        if (!isAdmin) return@launch
+        attBusy = true
+        try {
+            val loc = Attend.currentLocation(ctx)
+            if (loc == null) { message = "Location not found. Turn on Location (GPS) and try again."; return@launch }
+            val list = offices.filter { it.name != officeName } + Office(officeName, loc.latitude, loc.longitude, 300.0)
+            db.collection("settings").document("offices").set(
+                mapOf("list" to list.map { mapOf("name" to it.name, "lat" to it.lat, "lng" to it.lng, "radius" to it.radius) })
+            ).await()
+            message = "$officeName location saved (accuracy about ${loc.accuracy.toInt()} m)"
+        } catch (e: Exception) {
+            message = "Office not saved: " + e.localizedMessage
+        } finally {
+            attBusy = false
+        }
     }
 
     fun openTeam() {

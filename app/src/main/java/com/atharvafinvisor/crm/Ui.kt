@@ -65,6 +65,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -108,6 +109,8 @@ fun AppRoot(vm: AppViewModel) {
                 vm.openLeadId != null && vm.lead(vm.openLeadId) != null -> LeadScreen(vm, vm.lead(vm.openLeadId)!!)
                 vm.showAdminWeb && vm.isAdmin -> AdminWebScreen(vm)
                 vm.showTeam && vm.isAdmin -> TeamScreen(vm)
+                vm.showAttendance -> AttendanceScreen(vm)
+                vm.showProfile -> ProfileScreen(vm)
                 else -> HomeScreen(vm)
             }
             if (vm.checkingCall) Loading("Checking the call details…", overlay = true)
@@ -224,7 +227,10 @@ private fun HomeScreen(vm: AppViewModel) {
             title = {
                 Column {
                     Text("Atharva CRM", fontWeight = FontWeight.Bold)
-                    Text("${vm.name} · ${vm.role.ifEmpty { "Admin" }}", fontSize = 12.sp, color = Color(0xFFB9BEC6))
+                    Text(
+                        "${vm.name} · ${vm.role.ifEmpty { "Admin" }} · My profile ›", fontSize = 12.sp, color = Color(0xFFB9BEC6),
+                        modifier = Modifier.clickable { vm.showProfile = true }
+                    )
                 }
             },
             actions = {
@@ -239,6 +245,7 @@ private fun HomeScreen(vm: AppViewModel) {
             colors = TopAppBarDefaults.topAppBarColors(containerColor = Ink, titleContentColor = Color.White)
         )
         TodayStats(vm)
+        AttendanceBar(vm)
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically
@@ -270,6 +277,218 @@ private fun HomeScreen(vm: AppViewModel) {
             ) {
                 items(list, key = { it.id }) { l -> LeadCard(l, vm.isAdmin) { vm.openLeadId = l.id; vm.outcome = null } }
             }
+        }
+    }
+}
+
+// ---------------- attendance ----------------
+private fun attEntry(m: Map<String, Any?>?, k: String): Map<String, Any?>? {
+    @Suppress("UNCHECKED_CAST")
+    return m?.get(k) as? Map<String, Any?>
+}
+
+@Composable
+private fun AttendanceBar(vm: AppViewModel) {
+    val inE = attEntry(vm.myAtt, "in")
+    val outE = attEntry(vm.myAtt, "out")
+    val label = when {
+        inE == null -> "Attendance: not checked in today"
+        outE == null -> "Checked in ${C.timeOf((inE["at"] as? Number)?.toLong() ?: 0L)} · tap to check out"
+        else -> "Attendance done: ${C.timeOf((inE["at"] as? Number)?.toLong() ?: 0L)} – ${C.timeOf((outE["at"] as? Number)?.toLong() ?: 0L)}"
+    }
+    OutlinedButton(
+        onClick = { vm.showAttendance = true },
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
+        shape = RoundedCornerShape(10.dp)
+    ) { Text(label, color = if (inE == null) Bad else Ink) }
+}
+
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@Composable
+private fun AttendanceScreen(vm: AppViewModel) {
+    BackHandler { vm.showAttendance = false }
+    val ctx = LocalContext.current
+    val inE = attEntry(vm.myAtt, "in")
+    val outE = attEntry(vm.myAtt, "out")
+    val kind = if (inE == null) "in" else if (outE == null) "out" else ""
+    var pendingKind by remember { mutableStateOf("") }
+    val camera = rememberLauncherForActivityResult(FrontSelfie()) { bmp ->
+        if (bmp != null && pendingKind.isNotEmpty()) vm.markAttendance(ctx, pendingKind, bmp)
+        else if (bmp == null) vm.message = "Selfie not taken. Attendance not marked."
+        pendingKind = ""
+    }
+    var afterPerm by remember { mutableStateOf<(() -> Unit)?>(null) }
+    val permLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+        if (Attend.hasLocation(ctx)) afterPerm?.invoke()
+        else vm.message = "Allow Location for Atharva CRM to mark attendance"
+        afterPerm = null
+    }
+    fun withLocation(block: () -> Unit) {
+        if (Attend.hasLocation(ctx)) block() else { afterPerm = block; permLauncher.launch(Attend.LOCATION_PERMS) }
+    }
+
+    Column(Modifier.fillMaxSize()) {
+        TopAppBar(
+            title = { Text("Attendance", fontWeight = FontWeight.Bold) },
+            navigationIcon = { TextButton(onClick = { vm.showAttendance = false }) { Text("←", color = Color.White, fontSize = 20.sp) } },
+            colors = TopAppBarDefaults.topAppBarColors(containerColor = Ink, titleContentColor = Color.White)
+        )
+        LazyColumn(contentPadding = PaddingValues(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            item {
+                Card(shape = RoundedCornerShape(12.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
+                    Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text("Today · ${C.shortDate(C.today())}", fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            AttCell("Check in", inE, Modifier.weight(1f))
+                            AttCell("Check out", outE, Modifier.weight(1f))
+                        }
+                        if (kind.isNotEmpty()) Button(
+                            onClick = { withLocation { pendingKind = kind; camera.launch(null) } },
+                            enabled = !vm.attBusy,
+                            modifier = Modifier.fillMaxWidth().height(50.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = Accent),
+                            shape = RoundedCornerShape(12.dp)
+                        ) {
+                            Text(
+                                if (vm.attBusy) "Getting location…" else if (kind == "in") "Check in with selfie" else "Check out with selfie",
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        } else Text("Attendance complete for today", color = Ok, fontWeight = FontWeight.SemiBold)
+                        Text(
+                            "Your selfie and location are saved. Mark it at the office, within " +
+                                "${vm.offices.minOfOrNull { it.radius }?.toInt() ?: 300} m.",
+                            fontSize = 12.sp, color = Muted
+                        )
+                    }
+                }
+            }
+            if (vm.isAdmin) item {
+                Card(shape = RoundedCornerShape(12.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
+                    Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("Office locations (admin)", fontWeight = FontWeight.SemiBold)
+                        vm.offices.forEach {
+                            Text("${it.name}: ${"%.5f".format(it.lat)}, ${"%.5f".format(it.lng)} · ${it.radius.toInt()} m", fontSize = 13.sp, color = Muted)
+                        }
+                        Text("Stand inside the office and tap to save its exact location:", fontSize = 12.sp, color = Muted)
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            listOf("Indore office", "Shahdol office").forEach { n ->
+                                OutlinedButton(onClick = { withLocation { vm.setOfficeHere(ctx, n) } }, enabled = !vm.attBusy) {
+                                    Text("Set $n here")
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            item { Text("My attendance", fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 4.dp)) }
+            if (vm.myAttHistory.isEmpty()) item { Text("No attendance marked yet", color = Muted) }
+            items(vm.myAttHistory, key = { (it["date"] as? String).orEmpty() }) { d ->
+                val i = attEntry(d, "in"); val o = attEntry(d, "out")
+                val ti = (i?.get("at") as? Number)?.toLong() ?: 0L
+                val to = (o?.get("at") as? Number)?.toLong() ?: 0L
+                val hrs = if (ti > 0 && to > ti) AppViewModel.fmtDur((to - ti) / 1000) else "—"
+                val flag = listOfNotNull(i, o).any { it["inOffice"] == false || it["mock"] == true }
+                Row(
+                    Modifier.fillMaxWidth().background(Color.White, RoundedCornerShape(10.dp)).padding(12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(C.shortDate(d["date"] as? String ?: ""), fontWeight = FontWeight.SemiBold, modifier = Modifier.width(90.dp))
+                    Text("${if (ti > 0) C.timeOf(ti) else "—"} – ${if (to > 0) C.timeOf(to) else "—"}", modifier = Modifier.weight(1f))
+                    Text(hrs, color = Muted, fontSize = 13.sp)
+                    if (flag) Text("  Outside", color = Bad, fontSize = 12.sp)
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ProfileScreen(vm: AppViewModel) {
+    BackHandler { vm.showProfile = false }
+    var mobile by remember { mutableStateOf(vm.prof("mobile")) }
+    var address by remember { mutableStateOf(vm.prof("address")) }
+    var newPhoto by remember { mutableStateOf<android.graphics.Bitmap?>(null) }
+    val saved = vm.prof("photo").let { p -> remember(p) { if (p.isEmpty()) null else Attend.fromBase64(p) } }
+    val camera = rememberLauncherForActivityResult(FrontSelfie()) { b -> if (b != null) newPhoto = b }
+    val office = vm.prof("office").ifEmpty { "Indore office" }
+    Column(Modifier.fillMaxSize()) {
+        TopAppBar(
+            title = { Text("My profile", fontWeight = FontWeight.Bold) },
+            navigationIcon = { TextButton(onClick = { vm.showProfile = false }) { Text("←", color = Color.White, fontSize = 20.sp) } },
+            colors = TopAppBarDefaults.topAppBarColors(containerColor = Ink, titleContentColor = Color.White)
+        )
+        Column(
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp), horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            val shown = newPhoto ?: saved
+            Box(
+                Modifier.width(120.dp).height(120.dp).clip(androidx.compose.foundation.shape.CircleShape).background(Alu)
+                    .clickable { camera.launch(null) },
+                contentAlignment = Alignment.Center
+            ) {
+                if (shown != null) androidx.compose.foundation.Image(
+                    bitmap = shown.asImageBitmap(), contentDescription = "Photo", modifier = Modifier.fillMaxSize(),
+                    contentScale = androidx.compose.ui.layout.ContentScale.Crop
+                ) else Text("Add photo", color = Muted)
+            }
+            TextButton(onClick = { camera.launch(null) }) { Text(if (shown == null) "Take photo" else "Change photo", color = Ink) }
+            Card(shape = RoundedCornerShape(12.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
+                Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    ProfRow("Employee code", vm.prof("empCode").ifEmpty { "Assigned by admin" })
+                    ProfRow("Name", vm.name)
+                    ProfRow("Role", vm.role.ifEmpty { "Admin" })
+                    ProfRow("Email", vm.email)
+                    ProfRow("Office", office)
+                    ProfRow("Office address", Attend.OFFICE_ADDRESS[office] ?: "")
+                }
+            }
+            OutlinedTextField(
+                mobile, { mobile = it.filter { c -> c.isDigit() }.take(10) }, label = { Text("Mobile no") },
+                modifier = Modifier.fillMaxWidth(), singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone)
+            )
+            OutlinedTextField(
+                address, { address = it }, label = { Text("Home address") },
+                modifier = Modifier.fillMaxWidth(), minLines = 3
+            )
+            Button(
+                onClick = { vm.saveProfile(mobile, address, newPhoto) }, enabled = !vm.attBusy,
+                modifier = Modifier.fillMaxWidth().height(50.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = Accent), shape = RoundedCornerShape(12.dp)
+            ) { Text(if (vm.attBusy) "Saving…" else "Save profile", fontWeight = FontWeight.SemiBold) }
+        }
+    }
+}
+
+@Composable
+private fun ProfRow(label: String, value: String) {
+    Column {
+        Text(label, fontSize = 12.sp, color = Muted)
+        Text(value.ifEmpty { "—" }, fontSize = 15.sp, color = Ink)
+    }
+}
+
+@Composable
+private fun AttCell(title: String, e: Map<String, Any?>?, modifier: Modifier) {
+    Column(modifier.background(Alu, RoundedCornerShape(10.dp)).padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(title, fontSize = 12.sp, color = Muted)
+        if (e == null) Text("—", fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+        else {
+            Text(C.timeOf((e["at"] as? Number)?.toLong() ?: 0L), fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+            val photo = (e["photo"] as? String)?.let { remember(it) { Attend.fromBase64(it) } }
+            if (photo != null) androidx.compose.foundation.Image(
+                bitmap = photo.asImageBitmap(), contentDescription = "Selfie",
+                modifier = Modifier.fillMaxWidth().height(110.dp).clip(RoundedCornerShape(8.dp)),
+                contentScale = androidx.compose.ui.layout.ContentScale.Crop
+            )
+            val ok = e["inOffice"] == true && e["mock"] != true
+            Text(
+                if (e["mock"] == true) "Fake location detected"
+                else if (ok) "At ${e["office"]}" else "${(e["dist"] as? Number)?.toLong() ?: 0} m from ${e["office"]}",
+                fontSize = 12.sp, color = if (ok) Ok else Bad
+            )
         }
     }
 }
