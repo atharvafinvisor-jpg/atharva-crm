@@ -10,7 +10,6 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.AggregateSource
-import com.google.firebase.firestore.SetOptions
 import android.graphics.Bitmap
 import kotlin.math.roundToLong
 import com.google.firebase.firestore.FieldValue
