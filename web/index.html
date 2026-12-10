@@ -64,6 +64,7 @@ main{padding:20px max(3vw,14px) 60px;max-width:1400px;margin:0 auto}
     <a href="#followups" data-v="followups">Follow-up</a>
     <a href="#pipeline" data-v="pipeline">Login / Approval / Disbursal</a>
     <a href="#team" data-v="team">Team</a>
+    <a href="#attendance" data-v="attendance">Attendance</a>
   </nav>
   <div class="who"><span id="whoName">—</span><button id="whoBtn">Log out</button></div>
 </header>
@@ -182,7 +183,7 @@ function closeModal(){$('#md').classList.remove('open')}
 $('#md').onclick=e=>{if(e.target.id==='md')closeModal()};
 
 /* ---------- routing ---------- */
-const VIEWS=['dashboard','calling','leads','followups','pipeline','team'];
+const VIEWS=['dashboard','calling','leads','followups','pipeline','team','attendance'];
 function route(){const h=location.hash.slice(1);S.view=VIEWS.includes(h)?h:'dashboard';document.querySelectorAll('#nav a').forEach(a=>a.classList.toggle('on',a.dataset.v===S.view));render(true)}
 window.addEventListener('hashchange',route);
 function render(shell){const v=V[S.view];if(shell)$('#main').innerHTML=v.shell();v.body();}
@@ -396,18 +397,40 @@ V.pipeline={shell:()=>`<div class="vh"><div><h2>Login · Approval · Disbursal</
  }};
 
 /* ---------- team ---------- */
+V.attendance={shell:()=>`<div class="vh"><div><h2>Attendance</h2><div class="mut">Selfie and location check-in / check-out from the Android app</div></div>
+  <div class="row"><input type="date" id="adt" style="width:auto"><button class="btn" id="arf">Refresh</button></div></div>
+  <div class="kpis" id="akp" style="margin-bottom:12px"></div><div class="card" style="padding:6px 10px" id="alst"></div>`,
+ async body(){
+  if(!isAdmin()){$('#alst').innerHTML='<div class="empty">Mark your attendance from the Atharva CRM app (Attendance button on the Home screen).</div>';$('#akp').innerHTML='';return}
+  const d=S.attDate||today();$('#adt').value=d;
+  $('#adt').onchange=e=>{S.attDate=e.target.value;render(false)};$('#arf').onclick=()=>{V.attCache={};render(false)};
+  V.attCache=V.attCache||{};
+  if(!V.attCache[d]){$('#alst').innerHTML='<div class="empty">Loading…</div>';try{V.attCache[d]=(await S.db.collection('attendance').where('date','==',d).get()).docs.map(x=>x.data())}catch(e){$('#alst').innerHTML='<div class="empty">Could not load: '+esc(e.message||e.code)+'</div>';return}if((S.attDate||today())!==d)return}
+  const A=V.attCache[d],by={};A.forEach(a=>by[a.uid]=a);
+  const staff=S.team.filter(m=>m.role&&m.role!=='pending'&&m.active!==false);
+  const tm=ms=>ms?new Date(ms).toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit'}):'—';
+  const cell=e=>{if(!e)return'<span class="mut">—</span>';const ok=e.inOffice&&!e.mock;return`<div style="display:flex;gap:8px;align-items:center">${e.photo?`<img src="data:image/jpeg;base64,${e.photo}" alt="selfie" style="width:44px;height:44px;object-fit:cover;border-radius:8px;cursor:pointer" data-big="${e.photo}">`:''}<div><b>${tm(e.at)}</b><br><a href="https://maps.google.com/?q=${e.lat},${e.lng}" target="_blank" rel="noopener" style="color:${ok?'var(--ok)':'var(--bad)'}">${e.mock?'Fake location':ok?esc(e.office):esc((e.dist||0)+' m from '+(e.office||'office'))}</a></div></div>`};
+  const present=staff.filter(m=>by[m.id]&&by[m.id].in).length,outside=A.filter(a=>[a.in,a.out].some(e=>e&&(!e.inOffice||e.mock))).length;
+  $('#akp').innerHTML=[['Present',present],['Absent',staff.length-present],['Outside office',outside]].map(([a,b])=>`<div class="kpi"><small>${a}</small><b>${b}</b></div>`).join('');
+  $('#alst').innerHTML=`<div class="scroll"><table class="stack"><thead><tr><th>Code</th><th>Name</th><th>Check in</th><th>Check out</th><th class="r">Hours</th></tr></thead><tbody>${staff.map(m=>{const a=by[m.id]||{},i=a.in,o=a.out,h=i&&o&&o.at>i.at?((o.at-i.at)/3600000).toFixed(1):'';return`<tr><td class="num">${esc(m.empCode||'')}</td><td><b>${esc(m.name)}</b><br><small class="mut">${esc(m.role)}</small></td><td>${cell(i)}</td><td>${cell(o)}</td><td class="r num">${h}</td></tr>`}).join('')}</tbody></table></div>`;
+  document.querySelectorAll('[data-big]').forEach(im=>im.onclick=()=>{const w=window.open('');if(w)w.document.write('<img src="data:image/jpeg;base64,'+im.dataset.big+'" style="max-width:100%">')});
+ }};
 V.team={shell:()=>`<div class="vh"><div><h2>Team</h2><div class="mut">Telecallers, team leaders and sub-DSAs. Admins and Team Leaders can allot data and see everyone's reports.</div></div></div>
   <div class="card" style="margin-bottom:12px" id="tadd" hidden><h3>Add a new telecaller</h3><p class="mut" style="margin:6px 0 10px">Enter their details. They get an email to set their own password, then log in to the app with that email.</p>
    <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center"><input id="tan" placeholder="Full name" style="flex:1 1 160px"><input id="tam" placeholder="Mobile" inputmode="numeric" style="flex:1 1 130px"><input id="tae" type="email" placeholder="Email (full, e.g. name@gmail.com)" style="flex:2 1 220px"><select id="tar" style="flex:0 1 140px"><option>Telecaller</option><option>Sub-DSA</option></select><button class="btn" id="tab">Add telecaller</button></div></div>
   <div class="card" style="margin-bottom:12px"><h3>Or: they register themselves</h3><p class="mut" style="margin:6px 0 0">A telecaller can also tap "Register" in the Android app. They appear here as <b>pending</b> — set their role to "Telecaller" and they start getting leads.</p></div>
   <div class="card" style="padding:6px 10px" id="tlst"></div>`,
  body(){const t=today(),C=calls().filter(c=>c.date===t);
-  $('#tlst').innerHTML=S.team.length?`<div class="scroll"><table class="stack"><thead><tr><th>Name</th><th>Role</th><th>Mobile</th><th>Team leader</th><th class="r">Open leads</th><th class="r">Calls today</th><th>Status</th>${isAdmin()?'<th></th>':''}</tr></thead><tbody>${S.team.map(m=>`<tr><td><b>${esc(m.name)}</b></td><td>${isAdmin()?`<select data-role="${esc(m.id)}" style="min-height:34px;padding:4px">${opts(ROLES,m.role)}</select>`:esc(m.role)}</td><td class="num">${esc(m.mobile)}</td><td>${esc(m.tl?mname(m.tl):'')}</td><td class="r num">${S.leads.filter(l=>l.assignedTo===m.id&&!CLOSED.includes(l.stage)).length}</td><td class="r num">${C.filter(c=>c.agent===m.id).length}</td><td>${m.active===false?'<span class="tag" style="color:var(--bad)">Inactive</span>':'<span class="tag" style="color:var(--ok)">Active</span>'}</td>${isAdmin()?`<td><button class="btn s" data-tog="${esc(m.id)}">${m.active===false?'Activate':'Deactivate'}</button></td>`:''}</tr>`).join('')}</tbody></table></div>`:'<div class="empty">No members yet</div>';
+  $('#tlst').innerHTML=S.team.length?`<div class="scroll"><table class="stack"><thead><tr><th>Code</th><th>Name</th><th>Role</th><th>Office</th><th>Mobile</th><th>Team leader</th><th class="r">Open leads</th><th class="r">Calls today</th><th>Status</th>${isAdmin()?'<th></th>':''}</tr></thead><tbody>${S.team.map(m=>`<tr><td class="num">${esc(m.empCode||'')}</td><td><b>${esc(m.name)}</b></td><td>${isAdmin()?`<select data-role="${esc(m.id)}" style="min-height:34px;padding:4px">${opts(ROLES,m.role)}</select>`:esc(m.role)}</td><td>${isAdmin()?`<select data-off="${esc(m.id)}" style="min-height:34px;padding:4px">${opts(OFFICES.map(o=>[o[0],o[0]]),m.office||'','—')}</select>`:esc(m.office||'')}</td><td class="num">${esc(m.mobile)}</td><td>${esc(m.tl?mname(m.tl):'')}</td><td class="r num">${S.leads.filter(l=>l.assignedTo===m.id&&!CLOSED.includes(l.stage)).length}</td><td class="r num">${C.filter(c=>c.agent===m.id).length}</td><td>${m.active===false?'<span class="tag" style="color:var(--bad)">Inactive</span>':'<span class="tag" style="color:var(--ok)">Active</span>'}</td>${isAdmin()?`<td><button class="btn s" data-tog="${esc(m.id)}">${m.active===false?'Activate':'Deactivate'}</button></td>`:''}</tr>`).join('')}</tbody></table></div>`:'<div class="empty">No members yet</div>';
   const save=async(id,u)=>{try{await S.db.doc('users/'+id).update(u);toast('Team updated')}catch(e){toast('Not saved: '+(e.message||e.code))}};
   document.querySelectorAll('[data-tog]').forEach(b=>b.onclick=()=>{const m=member(b.dataset.tog);save(b.dataset.tog,{active:m.active===false})});
-  document.querySelectorAll('[data-role]').forEach(s=>s.onchange=()=>save(s.dataset.role,{role:s.value}));
+  document.querySelectorAll('[data-role]').forEach(s=>s.onchange=()=>{const m=member(s.dataset.role),u={role:s.value};if(s.value!=='pending'&&!m.empCode)u.empCode=nextCode();save(s.dataset.role,u)});
+  document.querySelectorAll('[data-off]').forEach(s=>s.onchange=()=>save(s.dataset.off,{office:s.value}));
+  if(isAdmin()&&!V.codesDone){V.codesDone=1;const miss=S.team.filter(m=>m.role&&m.role!=='pending'&&!m.empCode).sort((a,b)=>(a.createdAt||0)-(b.createdAt||0));(async()=>{for(const m of miss){try{await S.db.doc('users/'+m.id).update({empCode:nextCode()});m.empCode=nextCode.last}catch(_){}}})()}
   const ta=$('#tadd');if(ta){ta.hidden=!isAdmin();$('#tab').onclick=addMember}
  }};
+const OFFICES=[['Indore office','Ground Floor, PU4 Commercial, 296, Behind C21 Mall, Vijay Nagar, Indore, MP 452010'],['Shahdol office','Ward No 23, Navalpur House, Shahdol, MP 484001']];
+function nextCode(){const n=Math.max(0,...S.team.map(m=>parseInt(String(m.empCode||'').replace(/\D/g,''))||0),nextCode.n||0)+1;nextCode.n=n;nextCode.last='ATF'+String(n).padStart(3,'0');return nextCode.last}
 async function addMember(){
   const n=$('#tan').value.trim(),m=normMob($('#tam').value),e=$('#tae').value.trim().toLowerCase(),r=$('#tar').value,b=$('#tab');
   if(!n)return toast('Enter the full name');
@@ -422,7 +445,7 @@ async function addMember(){
     await sec.firestore().doc('users/'+cr.user.uid).set({name:n,mobile:m,email:e,role:'pending',active:true,createdAt:Date.now(),addedBy:S.me||''});
     await sec.auth().sendPasswordResetEmail(e);
     await sec.auth().signOut();
-    await S.db.doc('users/'+cr.user.uid).update({role:r});
+    await S.db.doc('users/'+cr.user.uid).update({role:r,empCode:nextCode(),office:'Indore office'});
     $('#tan').value=$('#tam').value=$('#tae').value='';
     toast(n+' added as '+r+'. A "set password" email was sent to '+e);
   }catch(err){
