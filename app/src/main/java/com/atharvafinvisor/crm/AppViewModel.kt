@@ -71,6 +71,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     // ---- Attendance ----
     var showAttendance by mutableStateOf(false)
     var showProfile by mutableStateOf(false)
+
+    // After a call ends, the telecaller may see that customer's full number (and WhatsApp) for 3 minutes.
+    var revealLead by mutableStateOf<String?>(null)
+        private set
+    var revealUntil by mutableStateOf(0L)
+        private set
+    fun canSeeNumber(l: Lead): Boolean = isAdmin || (l.id == revealLead && System.currentTimeMillis() < revealUntil)
     var offices by mutableStateOf(Attend.DEFAULT_OFFICES)
         private set
     var myAtt by mutableStateOf<Map<String, Any?>?>(null)
@@ -276,6 +283,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 }
             }
             CallHelper.clearPending(ctx)
+            revealLead = p.lead
+            revealUntil = System.currentTimeMillis() + 3 * 60_000L
+            val revealed = p.lead
+            viewModelScope.launch { delay(3 * 60_000L); if (revealLead == revealed) { revealLead = null; revealUntil = 0L } }
             if (!isAdmin) {
                 CallHelper.deleteFromCallLog(ctx, p.mobile)
                 val appCtx = ctx.applicationContext

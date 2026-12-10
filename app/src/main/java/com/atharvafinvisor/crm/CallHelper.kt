@@ -40,8 +40,53 @@ object CallHelper {
         val uri = Uri.parse("tel:+91$mobile")
         val intent = if (has(ctx, Manifest.permission.CALL_PHONE))
             Intent(Intent.ACTION_CALL, uri) else Intent(Intent.ACTION_DIAL, uri)
+        simHandle(ctx, simChoice(ctx))?.let { intent.putExtra(android.telecom.TelecomManager.EXTRA_PHONE_ACCOUNT_HANDLE, it) }
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         ctx.startActivity(intent)
+    }
+
+    // ---- Per-phone calling settings: which SIM to call from, which WhatsApp to open ----
+    private const val SETTINGS = "call_settings"
+    const val WA_BUSINESS = "com.whatsapp.w4b"
+    const val WA_NORMAL = "com.whatsapp"
+
+    /** -1 = phone default, 0 = SIM 1, 1 = SIM 2 */
+    fun simChoice(ctx: Context): Int = ctx.getSharedPreferences(SETTINGS, Context.MODE_PRIVATE).getInt("sim", -1)
+    fun setSimChoice(ctx: Context, v: Int) = ctx.getSharedPreferences(SETTINGS, Context.MODE_PRIVATE).edit().putInt("sim", v).apply()
+
+    fun installed(ctx: Context, pkg: String): Boolean =
+        runCatching { ctx.packageManager.getPackageInfo(pkg, 0); true }.getOrDefault(false)
+
+    fun waChoice(ctx: Context): String = ctx.getSharedPreferences(SETTINGS, Context.MODE_PRIVATE)
+        .getString("wa", null) ?: if (installed(ctx, WA_BUSINESS)) WA_BUSINESS else WA_NORMAL
+    fun setWaChoice(ctx: Context, v: String) = ctx.getSharedPreferences(SETTINGS, Context.MODE_PRIVATE).edit().putString("wa", v).apply()
+
+    /** SIM labels on this phone, e.g. ["Jio", "Airtel"]; empty without the phone-state permission. */
+    @Suppress("MissingPermission")
+    fun simLabels(ctx: Context): List<String> {
+        if (!has(ctx, Manifest.permission.READ_PHONE_STATE)) return emptyList()
+        return runCatching {
+            val tm = ctx.getSystemService(Context.TELECOM_SERVICE) as android.telecom.TelecomManager
+            tm.callCapablePhoneAccounts.map { tm.getPhoneAccount(it)?.label?.toString().orEmpty() }
+        }.getOrDefault(emptyList())
+    }
+
+    @Suppress("MissingPermission")
+    private fun simHandle(ctx: Context, idx: Int): android.telecom.PhoneAccountHandle? {
+        if (idx < 0 || !has(ctx, Manifest.permission.READ_PHONE_STATE)) return null
+        return runCatching {
+            val tm = ctx.getSystemService(Context.TELECOM_SERVICE) as android.telecom.TelecomManager
+            tm.callCapablePhoneAccounts.getOrNull(idx)
+        }.getOrNull()
+    }
+
+    /** Opens a WhatsApp chat in the WhatsApp app chosen for this phone (Business by default). */
+    fun openWhatsApp(ctx: Context, mobile: String) {
+        val uri = Uri.parse("https://wa.me/91$mobile")
+        val pkg = waChoice(ctx)
+        val i = Intent(Intent.ACTION_VIEW, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        if (installed(ctx, pkg)) i.setPackage(pkg)
+        try { ctx.startActivity(i) } catch (_: Exception) { ctx.startActivity(Intent(Intent.ACTION_VIEW, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
     }
 
     fun pending(ctx: Context): PendingCall? {

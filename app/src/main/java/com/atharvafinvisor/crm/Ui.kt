@@ -275,7 +275,7 @@ private fun HomeScreen(vm: AppViewModel) {
                 contentPadding = PaddingValues(12.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                items(list, key = { it.id }) { l -> LeadCard(l, vm.isAdmin) { vm.openLeadId = l.id; vm.outcome = null } }
+                items(list, key = { it.id }) { l -> LeadCard(l, vm.canSeeNumber(l)) { vm.openLeadId = l.id; vm.outcome = null } }
             }
         }
     }
@@ -453,11 +453,53 @@ private fun ProfileScreen(vm: AppViewModel) {
                 address, { address = it }, label = { Text("Home address") },
                 modifier = Modifier.fillMaxWidth(), minLines = 3
             )
+            CallingSettings()
             Button(
                 onClick = { vm.saveProfile(mobile, address, newPhoto) }, enabled = !vm.attBusy,
                 modifier = Modifier.fillMaxWidth().height(50.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = Accent), shape = RoundedCornerShape(12.dp)
             ) { Text(if (vm.attBusy) "Saving…" else "Save profile", fontWeight = FontWeight.SemiBold) }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun CallingSettings() {
+    val ctx = LocalContext.current
+    var sim by remember { mutableIntStateOf(CallHelper.simChoice(ctx)) }
+    var wa by remember { mutableStateOf(CallHelper.waChoice(ctx)) }
+    var labels by remember { mutableStateOf(CallHelper.simLabels(ctx)) }
+    var wantSim by remember { mutableIntStateOf(-1) }
+    val perm = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
+        labels = CallHelper.simLabels(ctx)
+        if (ok && wantSim >= 0) { sim = wantSim; CallHelper.setSimChoice(ctx, wantSim) }
+    }
+    Card(shape = RoundedCornerShape(12.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
+        Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Calling settings (this phone)", fontWeight = FontWeight.SemiBold)
+            Text("Call customers from", fontSize = 12.sp, color = Muted)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                FilterChip(selected = sim == -1, onClick = { sim = -1; CallHelper.setSimChoice(ctx, -1) }, label = { Text("Phone default") })
+                (0..1).forEach { i ->
+                    val name = "SIM ${i + 1}" + (labels.getOrNull(i)?.takeIf { it.isNotEmpty() }?.let { " ($it)" } ?: "")
+                    FilterChip(selected = sim == i, onClick = {
+                        if (CallHelper.has(ctx, android.Manifest.permission.READ_PHONE_STATE)) { sim = i; CallHelper.setSimChoice(ctx, i) }
+                        else { wantSim = i; perm.launch(android.Manifest.permission.READ_PHONE_STATE) }
+                    }, label = { Text(name) })
+                }
+            }
+            Text("WhatsApp messages open in", fontSize = 12.sp, color = Muted)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                FilterChip(selected = wa == CallHelper.WA_BUSINESS, onClick = { wa = CallHelper.WA_BUSINESS; CallHelper.setWaChoice(ctx, wa) },
+                    label = { Text("WhatsApp Business" + if (CallHelper.installed(ctx, CallHelper.WA_BUSINESS)) "" else " (not installed)") })
+                FilterChip(selected = wa == CallHelper.WA_NORMAL, onClick = { wa = CallHelper.WA_NORMAL; CallHelper.setWaChoice(ctx, wa) },
+                    label = { Text("WhatsApp" + if (CallHelper.installed(ctx, CallHelper.WA_NORMAL)) "" else " (not installed)") })
+            }
+            Text(
+                "Pick the SIM with the office number, and the WhatsApp that is registered on that same number.",
+                fontSize = 12.sp, color = Muted
+            )
         }
     }
 }
@@ -707,7 +749,11 @@ private fun LeadScreen(vm: AppViewModel, l: Lead) {
             colors = TopAppBarDefaults.topAppBarColors(containerColor = Ink, titleContentColor = Color.White)
         )
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(14.dp)) {
-            Text(if (vm.isAdmin) l.mobile else l.maskedMobile, fontSize = 30.sp, fontWeight = FontWeight.SemiBold)
+            val see = vm.canSeeNumber(l)
+            Text(if (see) l.mobile else l.maskedMobile, fontSize = 30.sp, fontWeight = FontWeight.SemiBold)
+            if (see && !vm.isAdmin) Text(
+                "Number visible until ${C.timeOf(vm.revealUntil)}", fontSize = 12.sp, color = Accent
+            )
             Text(
                 listOf(l.city, l.product, l.source, C.stageLabel(l.stage)).filter { it.isNotEmpty() }.joinToString(" · "),
                 color = Muted
@@ -715,8 +761,8 @@ private fun LeadScreen(vm: AppViewModel, l: Lead) {
             Spacer(Modifier.height(10.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(onClick = { vm.call(ctx, l) }, modifier = Modifier.weight(1f).height(52.dp)) { Text("📞 Call", fontSize = 16.sp) }
-                if (vm.isAdmin) OutlinedButton(
-                    onClick = { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/91${l.mobile}"))) },
+                if (see) OutlinedButton(
+                    onClick = { CallHelper.openWhatsApp(ctx, l.mobile) },
                     modifier = Modifier.height(52.dp)
                 ) { Text("WhatsApp") }
             }
