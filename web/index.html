@@ -161,6 +161,9 @@ const member=id=>S.team.find(m=>m.id===id);
 const mname=id=>member(id)?.name||(id?'—':'Unassigned');
 const meM=()=>member(S.me);
 const isAdmin=()=>S.owner||(meM()?.active!==false&&['Admin','Team Leader'].includes(meM()?.role));
+const isSub=()=>!S.owner&&meM()?.active!==false&&meM()?.role==='Sub-DSA';
+const isMgr=()=>isAdmin()||isSub();
+const teamIds=()=>[S.me,...(S.allTeam||S.team).filter(m=>m.tl===S.me&&m.id!==S.me&&m.active!==false).map(m=>m.id)];
 const showMob=m=>isAdmin()?String(m||''):(String(m||'').slice(0,2)+'xxxxxx'+String(m||'').slice(-2));
 const approved=()=>S.owner||(meM()?.active!==false&&['Admin','Team Leader','Telecaller','Sub-DSA'].includes(meM()?.role));
 const callers=()=>S.team.filter(m=>m.active!==false&&['Telecaller','Team Leader','Sub-DSA','Admin'].includes(m.role));
@@ -258,16 +261,16 @@ V.leads={shell:()=>`<div class="vh"><div><h2>Leads & data allotment</h2><div cla
   <div class="row" style="margin-bottom:10px"><input id="lq" placeholder="Search by name / mobile / city" style="flex:2 1 220px" value="${esc(S.f.q)}">
   <select id="ls" style="flex:1 1 150px">${opts(STAGES,S.f.stage,'All stages')}</select>
   <select id="lp" style="flex:1 1 150px">${opts(PRODUCTS,S.f.prod,'All products')}</select>
-  ${isAdmin()?`<select id="la" style="flex:1 1 150px">${opts([['__none','Unassigned'],...S.team.map(m=>[m.id,m.name])],S.f.agent,'All telecallers')}</select>`:''}</div>
-  ${isAdmin()?`<div class="card row" id="bulk" style="margin-bottom:10px;padding:10px;display:none"><b id="bn"></b><span class="mut">Assign selected leads →</span><select id="ba" style="width:auto">${mopts('','Choose telecaller')}</select><button class="btn p s" id="bgo">Assign</button><button class="btn s" id="bun">Unassign</button><button class="btn s" id="bclr">Clear selection</button></div>`:''}
+  ${isMgr()?`<select id="la" style="flex:1 1 150px">${opts([['__none','Unassigned'],...S.team.map(m=>[m.id,m.name])],S.f.agent,'All telecallers')}</select>`:''}</div>
+  ${isMgr()?`<div class="card row" id="bulk" style="margin-bottom:10px;padding:10px;display:none"><b id="bn"></b><span class="mut">Assign selected leads →</span><select id="ba" style="width:auto">${mopts('','Choose telecaller')}</select><button class="btn p s" id="bgo">Assign</button><button class="btn s" id="bun">Unassign</button><button class="btn s" id="bclr">Clear selection</button></div>`:''}
   <div class="card" style="padding:6px 10px" id="ll"></div>`,
  body(){
   const f=S.f,q=f.q.toLowerCase();
-  let list=S.leads.filter(l=>(isAdmin()||l.assignedTo===S.me)&&(!q||[l.name,l.mobile,l.city].join(' ').toLowerCase().includes(q))&&(!f.stage||(l.stage||'New')===f.stage)&&(!f.prod||l.product===f.prod)&&(!f.agent||(f.agent==='__none'?!l.assignedTo:l.assignedTo===f.agent)));
+  let list=S.leads.filter(l=>(isMgr()||l.assignedTo===S.me)&&(!q||[l.name,l.mobile,l.city].join(' ').toLowerCase().includes(q))&&(!f.stage||(l.stage||'New')===f.stage)&&(!f.prod||l.product===f.prod)&&(!f.agent||(f.agent==='__none'?!l.assignedTo:l.assignedTo===f.agent)));
   list.sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));
   S.flist=list;
   $('#lsub').textContent=list.length+' leads'+(list.length>f.limit?' · showing first '+f.limit:'');
-  $('#ll').innerHTML=list.length?leadTable(list.slice(0,f.limit),isAdmin())+(list.length>f.limit?'<div class="row" style="justify-content:center;padding:10px"><button class="btn" id="more">Show more</button></div>':''):'<div class="empty">No leads. Use "Import data" to add an Excel list, or "+ New lead".</div>';
+  $('#ll').innerHTML=list.length?leadTable(list.slice(0,f.limit),isMgr())+(list.length>f.limit?'<div class="row" style="justify-content:center;padding:10px"><button class="btn" id="more">Show more</button></div>':''):'<div class="empty">No leads. Use "Import data" to add an Excel list, or "+ New lead".</div>';
   bindRows('#ll');
   const fl=()=>{S.f.limit=100;render(false)};
   $('#lq').oninput=e=>{S.f.q=e.target.value;clearTimeout(V.lt);V.lt=setTimeout(fl,200)};
@@ -278,8 +281,8 @@ V.leads={shell:()=>`<div class="vh"><div><h2>Leads & data allotment</h2><div cla
   if($('#csv'))$('#csv').onclick=()=>{const h=['Name','Mobile','City','Product','Amount','Source','Telecaller','Stage','Last Disposition','Next Follow-up','Bank','Login Amt','Approved Amt','Disbursed Amt'];
    const rows=list.map(l=>[l.name,l.mobile,l.city,l.product,l.amount,l.source,mname(l.assignedTo),l.stage,l.lastDisp,l.nextFU,l.bank,l.loginAmt,l.apprAmt,l.disbAmt].map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(','));
    navigator.clipboard.writeText([h.join(','),...rows].join('\n')).then(()=>toast(list.length+' leads copied — paste into Excel'),()=>toast('Could not copy'))};
-  if(!isAdmin())return;
-  $('#imp').onclick=importForm;$('#auto').onclick=autoForm;
+  if(!isMgr())return;
+  if($('#imp'))$('#imp').onclick=importForm;if($('#auto'))$('#auto').onclick=autoForm;
   const upd=()=>{const n=S.sel.size;$('#bulk').style.display=n?'flex':'none';$('#bn').textContent=n+' selected'};upd();
   document.querySelectorAll('#ll [data-sel]').forEach(c=>c.onchange=()=>{c.checked?S.sel.add(c.dataset.sel):S.sel.delete(c.dataset.sel);upd()});
   if($('#selAll'))$('#selAll').onchange=e=>{list.slice(0,f.limit).forEach(l=>e.target.checked?S.sel.add(l.id):S.sel.delete(l.id));render(false)};
@@ -362,9 +365,9 @@ function leadForm(){
 
 /* ---------- follow-ups ---------- */
 V.followups={shell:()=>`<div class="vh"><div><h2>Follow-up</h2><div class="mut">Timely call-backs are what take a case to login</div></div>
-  ${isAdmin()?`<select id="fa" style="width:auto">${opts(S.team.map(m=>[m.id,m.name]),S.fu.agent,'All telecallers')}</select>`:''}</div>
+  ${isMgr()?`<select id="fa" style="width:auto">${opts(S.team.map(m=>[m.id,m.name]),S.fu.agent,'All telecallers')}</select>`:''}</div>
   <div class="row" id="ft" style="margin-bottom:12px"></div><div class="card" style="padding:6px 10px" id="fl"></div>`,
- body(){const t=today(),ag=isAdmin()?S.fu.agent:S.me;
+ body(){const t=today(),ag=isMgr()?S.fu.agent:S.me;
   if($('#fa'))$('#fa').onchange=e=>{S.fu.agent=e.target.value;render(false)};
   const base=S.leads.filter(l=>!CLOSED.includes(l.stage)&&l.nextFU&&(!ag||l.assignedTo===ag));
   const srt=a=>a.sort((x,y)=>(x.nextFU+(x.fuTime||'')).localeCompare(y.nextFU+(y.fuTime||'')));
@@ -382,7 +385,7 @@ V.pipeline={shell:()=>`<div class="vh"><div><h2>Login · Approval · Disbursal</
  body(){
   document.querySelectorAll('[data-pr]').forEach(b=>b.onclick=()=>{S.pp.r=b.dataset.pr;render(true)});
   const R=(S.pp.r||'this')==='this'?rangeOf('month'):['0000','9999'];
-  const L=S.leads.filter(l=>!isAdmin()?l.assignedTo===S.me:1);
+  const L=S.leads.filter(l=>!isMgr()?l.assignedTo===S.me:1);
   const F={Login:['loginDate','loginAmt'],Approved:['apprDate','apprAmt'],Disbursed:['disbDate','disbAmt'],Rejected:['rejDate','loginAmt']};
   const g=k=>L.filter(l=>inR(l[F[k][0]],R));
   const sum=(a,f)=>a.reduce((s,l)=>s+(+l[f]||0),0);
@@ -401,11 +404,11 @@ V.attendance={shell:()=>`<div class="vh"><div><h2>Attendance</h2><div class="mut
   <div class="row"><input type="date" id="adt" style="width:auto"><button class="btn" id="arf">Refresh</button></div></div>
   <div class="kpis" id="akp" style="margin-bottom:12px"></div><div class="card" style="padding:6px 10px" id="alst"></div>`,
  async body(){
-  if(!isAdmin()){$('#alst').innerHTML='<div class="empty">Mark your attendance from the Atharva CRM app (Attendance button on the Home screen).</div>';$('#akp').innerHTML='';return}
+  if(!isMgr()){$('#alst').innerHTML='<div class="empty">Mark your attendance from the Atharva CRM app (Attendance button on the Home screen).</div>';$('#akp').innerHTML='';return}
   const d=S.attDate||today();$('#adt').value=d;
   $('#adt').onchange=e=>{S.attDate=e.target.value;render(false)};$('#arf').onclick=()=>{V.attCache={};render(false)};
   V.attCache=V.attCache||{};
-  if(!V.attCache[d]){$('#alst').innerHTML='<div class="empty">Loading…</div>';try{V.attCache[d]=(await S.db.collection('attendance').where('date','==',d).get()).docs.map(x=>x.data())}catch(e){$('#alst').innerHTML='<div class="empty">Could not load: '+esc(e.message||e.code)+'</div>';return}if((S.attDate||today())!==d)return}
+  if(!V.attCache[d]){$('#alst').innerHTML='<div class="empty">Loading…</div>';try{V.attCache[d]=(await (isAdmin()?S.db.collection('attendance').where('date','==',d):S.db.collection('attendance').where('date','==',d).where('uid','in',teamIds().slice(0,30))).get()).docs.map(x=>x.data())}catch(e){$('#alst').innerHTML='<div class="empty">Could not load: '+esc(e.message||e.code)+'</div>';return}if((S.attDate||today())!==d)return}
   const A=V.attCache[d],by={};A.forEach(a=>by[a.uid]=a);
   const staff=S.team.filter(m=>m.role&&m.role!=='pending'&&m.active!==false);
   const tm=ms=>ms?new Date(ms).toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit'}):'—';
@@ -421,8 +424,9 @@ V.team={shell:()=>`<div class="vh"><div><h2>Team</h2><div class="mut">Telecaller
   <div class="card" style="margin-bottom:12px"><h3>Or: they register themselves</h3><p class="mut" style="margin:6px 0 0">A telecaller can also tap "Register" in the Android app. They appear here as <b>pending</b> — set their role to "Telecaller" and they start getting leads.</p></div>
   <div class="card" style="padding:6px 10px" id="tlst"></div>`,
  body(){const t=today(),C=calls().filter(c=>c.date===t);
-  $('#tlst').innerHTML=S.team.length?`<div class="scroll"><table class="stack"><thead><tr><th>Code</th><th>Name</th><th>Role</th><th>Office</th><th>Mobile</th><th>Team leader</th><th class="r">Open leads</th><th class="r">Calls today</th><th>Status</th>${isAdmin()?'<th></th>':''}</tr></thead><tbody>${S.team.map(m=>`<tr><td class="num">${esc(m.empCode||'')}</td><td><b>${esc(m.name)}</b></td><td>${isAdmin()?`<select data-role="${esc(m.id)}" style="min-height:34px;padding:4px">${opts(ROLES,m.role)}</select>`:esc(m.role)}</td><td>${isAdmin()?`<select data-off="${esc(m.id)}" style="min-height:34px;padding:4px">${opts(OFFICES.map(o=>[o[0],o[0]]),m.office||'','—')}</select>`:esc(m.office||'')}</td><td class="num">${esc(m.mobile)}</td><td>${esc(m.tl?mname(m.tl):'')}</td><td class="r num">${S.leads.filter(l=>l.assignedTo===m.id&&!CLOSED.includes(l.stage)).length}</td><td class="r num">${C.filter(c=>c.agent===m.id).length}</td><td>${m.active===false?'<span class="tag" style="color:var(--bad)">Inactive</span>':'<span class="tag" style="color:var(--ok)">Active</span>'}</td>${isAdmin()?`<td><button class="btn s" data-tog="${esc(m.id)}">${m.active===false?'Activate':'Deactivate'}</button></td>`:''}</tr>`).join('')}</tbody></table></div>`:'<div class="empty">No members yet</div>';
+  $('#tlst').innerHTML=S.team.length?`<div class="scroll"><table class="stack"><thead><tr><th>Code</th><th>Name</th><th>Role</th><th>Office</th><th>Mobile</th><th>Reports to</th><th class="r">Open leads</th><th class="r">Calls today</th><th>Status</th>${isAdmin()?'<th></th>':''}</tr></thead><tbody>${S.team.map(m=>`<tr><td class="num">${esc(m.empCode||'')}</td><td><b>${esc(m.name)}</b></td><td>${isAdmin()?`<select data-role="${esc(m.id)}" style="min-height:34px;padding:4px">${opts(ROLES,m.role)}</select>`:esc(m.role)}</td><td>${isAdmin()?`<select data-off="${esc(m.id)}" style="min-height:34px;padding:4px">${opts(OFFICES.map(o=>[o[0],o[0]]),m.office||'','—')}</select>`:esc(m.office||'')}</td><td class="num">${esc(m.mobile)}</td><td>${isAdmin()&&m.id!==S.me?`<select data-tl="${esc(m.id)}" style="min-height:34px;padding:4px">${opts(S.team.filter(x=>x.id!==m.id&&x.active!==false&&['Team Leader','Sub-DSA','Admin'].includes(x.role)).map(x=>[x.id,x.name+' ('+x.role+')']),m.tl||'','—')}</select>`:esc(m.tl?mname(m.tl):'')}</td><td class="r num">${S.leads.filter(l=>l.assignedTo===m.id&&!CLOSED.includes(l.stage)).length}</td><td class="r num">${C.filter(c=>c.agent===m.id).length}</td><td>${m.active===false?'<span class="tag" style="color:var(--bad)">Inactive</span>':'<span class="tag" style="color:var(--ok)">Active</span>'}</td>${isAdmin()?`<td><button class="btn s" data-tog="${esc(m.id)}">${m.active===false?'Activate':'Deactivate'}</button></td>`:''}</tr>`).join('')}</tbody></table></div>`:'<div class="empty">No members yet</div>';
   const save=async(id,u)=>{try{await S.db.doc('users/'+id).update(u);toast('Team updated')}catch(e){toast('Not saved: '+(e.message||e.code))}};
+  document.querySelectorAll('[data-tl]').forEach(s=>s.onchange=async()=>{const id=s.dataset.tl,m=member(id),old=(m&&m.tl)||'',nw=s.value;const FV=firebase.firestore.FieldValue;try{const b=S.db.batch();b.update(S.db.doc('users/'+id),{tl:nw});if(old&&old!==nw&&member(old))b.update(S.db.doc('users/'+old),{team:FV.arrayRemove(id)});if(nw)b.update(S.db.doc('users/'+nw),{team:FV.arrayUnion(id)});await b.commit();toast('Reports-to updated')}catch(e){toast('Not saved: '+(e.message||e.code))}});
   document.querySelectorAll('[data-tog]').forEach(b=>b.onclick=()=>{const m=member(b.dataset.tog);save(b.dataset.tog,{active:m.active===false})});
   document.querySelectorAll('[data-role]').forEach(s=>s.onchange=()=>{const m=member(s.dataset.role),u={role:s.value};if(s.value!=='pending'&&!m.empCode)u.empCode=nextCode();save(s.dataset.role,u)});
   document.querySelectorAll('[data-off]').forEach(s=>s.onchange=()=>save(s.dataset.off,{office:s.value}));
@@ -457,7 +461,7 @@ async function addMember(){
 
 /* ---------- lead drawer ---------- */
 function openLead(id){S.open=id;S.cf={};const l=S.leads.find(x=>x.id===id);if(!l)return;
-  const ad=isAdmin();
+  const ad=isAdmin(),mg=isMgr();
   $('#pn').innerHTML=`<div class="row" style="justify-content:space-between"><span class="mut">Lead · ${esc(pshort(l.product)||'no product')}</span><button class="btn s" data-close>✕ Inactive</button></div>
   <h2 style="margin-top:6px">${esc(l.name||'No name')}</h2>
   <div class="row" style="margin:6px 0 4px"><span class="big num">${esc(showMob(l.mobile))}</span></div>
@@ -483,7 +487,7 @@ function openLead(id){S.open=id;S.cf={};const l=S.leads.find(x=>x.id===id);if(!l
     <label class="f">City<input id="lc" value="${esc(l.city)}"></label><label class="f">Product<select id="lp2">${opts(PRODUCTS,l.product,'Choose')}</select></label>
     <label class="f">Loan amount (₹)<input id="la2" type="number" value="${esc(l.amount)}"></label><label class="f">Monthly income / turnover (₹)<input id="li" type="number" value="${esc(l.income)}"></label>
     <label class="f">Profile<select id="lpf">${opts(['Salaried','Self-employed','Professional (CA/Doctor)','Business'],l.profile,'—')}</select></label><label class="f">Source<input id="lsr" value="${esc(l.source)}"></label>
-    <label class="f">Telecaller${ad?'':' (only Admin can change)'}<select id="lat" ${ad?'':'disabled'}>${mopts(l.assignedTo,'Unassigned')}</select></label><label class="f">Stage<select id="lst">${opts(STAGES,l.stage||'New')}</select></label>
+    <label class="f">Telecaller${mg?'':' (only Admin can change)'}<select id="lat" ${mg?'':'disabled'}>${mopts(l.assignedTo,'Unassigned')}</select></label><label class="f">Stage<select id="lst">${opts(STAGES,l.stage||'New')}</select></label>
     <label class="f">Bank / NBFC<select id="lb">${opts(BANKS,l.bank,'—')}</select></label><label class="f">Application / file number<input id="lap" value="${esc(l.appNo)}"></label>
     <label class="f">Login date<input type="date" id="lld" value="${esc(l.loginDate)}"></label><label class="f">Login amount (₹)<input id="lla" type="number" value="${esc(l.loginAmt)}"></label>
     <label class="f">Approval date<input type="date" id="lad" value="${esc(l.apprDate)}"></label><label class="f">Approved amount (₹)<input id="laa" type="number" value="${esc(l.apprAmt)}"></label>
@@ -542,7 +546,7 @@ async function saveLead(){
   const mob=isAdmin()?normMob(v('#lm')):l.mobile;if(mob.length!==10)return toast('Mobile must be 10 digits');const clash=S.leads.find(x=>x.id!==l.id&&x.mobile===mob);if(clash)return toast('This number already belongs to '+(clash.name||'another lead')+' ('+mname(clash.assignedTo)+')');
   const stage=v('#lst'),t=today();
   const u={name:v('#ln'),mobile:mob,city:v('#lc'),product:v('#lp2'),amount:n('#la2'),income:n('#li'),profile:v('#lpf'),source:v('#lsr'),stage,bank:v('#lb'),appNo:v('#lap'),loginDate:v('#lld'),loginAmt:n('#lla'),apprDate:v('#lad'),apprAmt:n('#laa'),disbDate:v('#ldd'),disbAmt:n('#lda'),notes:v('#lnt')};
-  if(isAdmin()&&v('#lat')!==(l.assignedTo||''))Object.assign(u,{assignedTo:v('#lat'),assignedAt:Date.now()});
+  if(isMgr()&&v('#lat')!==(l.assignedTo||''))Object.assign(u,{assignedTo:v('#lat'),assignedAt:Date.now()});
   if(['Login','Approved','Disbursed'].includes(stage)&&!u.loginDate)u.loginDate=t;
   if(['Approved','Disbursed'].includes(stage)&&!u.apprDate)u.apprDate=t;
   if(stage==='Disbursed'&&!u.disbDate)u.disbDate=t;
@@ -582,11 +586,14 @@ route();
     const err=e=>{clearTimeout(timer);$('#status').style.display='block';$('#status').textContent='Data did not load ('+(e.code||'error')+'). Refresh the page after Admin approval.'};
     let started=false;
     const startWork=()=>{if(started)return;started=true;
-      unsub.push(db.collection('users').onSnapshot(s=>{S.team=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>String(a.name).localeCompare(String(b.name)));S.loaded.team=1;later()},()=>{}));
+      const subSync=()=>{if(!isSub())return;const ids=teamIds().slice(0,30),key=ids.join();if(key===S.subKey)return;S.subKey=key;(S.subUn||[]).forEach(f=>f());S.subUn=[db.collection('leads').where('assignedTo','in',ids).onSnapshot(s=>{S.leads=s.docs.map(d=>({id:d.id,...d.data()}));S.loaded.leads=1;clearTimeout(timer);later()},err),db.collection('calllog').where('agent','in',ids).where('date','>=',addDays(-40)).onSnapshot(s=>{S.logs=s.docs.map(d=>({id:d.id,...d.data()}));S.loaded.logs=1;later()},()=>{})];};
+      unsub.push(db.collection('users').onSnapshot(s=>{{const all=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>String(a.name).localeCompare(String(b.name)));S.allTeam=all;S.team=isSub()?all.filter(m=>m.id===S.me||m.tl===S.me):all;S.loaded.team=1;subSync();later()}},()=>{}));
+      if(isSub()){subSync()}else{
       const lq=isAdmin()?db.collection('leads'):db.collection('leads').where('assignedTo','==',S.me);
       unsub.push(lq.onSnapshot(s=>{S.leads=s.docs.map(d=>({id:d.id,...d.data()}));S.loaded.leads=1;clearTimeout(timer);later()},err));
       const cq=isAdmin()?db.collection('calllog').where('date','>=',addDays(-40)):db.collection('calllog').where('agent','==',S.me).where('date','>=',addDays(-40));
       unsub.push(cq.onSnapshot(s=>{S.logs=s.docs.map(d=>({id:d.id,...d.data()}));S.loaded.logs=1;later()},()=>{}));
+      }
       render(true)};
     unsub.push(db.doc('users/'+u.uid).onSnapshot(s=>{
       const me={id:u.uid,...(s.data()||{})};
