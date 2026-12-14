@@ -283,9 +283,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 }
             }
             CallHelper.clearPending(ctx)
-            revealLead = p.lead
+            revealLead = p.leadId
             revealUntil = System.currentTimeMillis() + 3 * 60_000L
-            val revealed = p.lead
+            val revealed = p.leadId
             viewModelScope.launch { delay(3 * 60_000L); if (revealLead == revealed) { revealLead = null; revealUntil = 0L } }
             if (!isAdmin) {
                 CallHelper.deleteFromCallLog(ctx, p.mobile)
