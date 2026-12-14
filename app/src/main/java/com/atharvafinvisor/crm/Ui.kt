@@ -624,6 +624,17 @@ private fun TeamScreen(vm: AppViewModel) {
             },
             colors = TopAppBarDefaults.topAppBarColors(containerColor = Ink, titleContentColor = Color.White)
         )
+        Column(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 10.dp)
+            .background(Color.White, RoundedCornerShape(12.dp)).padding(horizontal = 12.dp, vertical = 4.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Hide customer numbers from telecallers", modifier = Modifier.weight(1f), fontSize = 14.sp)
+                Switch(checked = vm.maskNumbers, onCheckedChange = { vm.setAppFlag("maskNumbers", it) })
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Remove numbers from phone call log after each call", modifier = Modifier.weight(1f), fontSize = 14.sp)
+                Switch(checked = vm.clearCallLog, onCheckedChange = { vm.setAppFlag("clearCallLog", it) })
+            }
+        }
         Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Stat("Calls", all.size.toString(), Modifier.weight(1f))
             Stat("Connected", all.count { it["conn"] == true }.toString(), Modifier.weight(1f))

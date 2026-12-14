@@ -77,7 +77,19 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         private set
     var revealUntil by mutableStateOf(0L)
         private set
-    fun canSeeNumber(l: Lead): Boolean = isAdmin || (l.id == revealLead && System.currentTimeMillis() < revealUntil)
+    // Admin switches (settings/app): hide customer numbers from telecallers, and clear them from the phone's call log.
+    var maskNumbers by mutableStateOf(true)
+        private set
+    var clearCallLog by mutableStateOf(true)
+        private set
+    fun setAppFlag(key: String, value: Boolean) = viewModelScope.launch {
+        if (!isAdmin) return@launch
+        try {
+            db.collection("settings").document("app").set(mapOf(key to value), SetOptions.merge()).await()
+            message = "Setting saved for all telecallers"
+        } catch (e: Exception) { message = "Setting not saved: " + e.localizedMessage }
+    }
+    fun canSeeNumber(l: Lead): Boolean = isAdmin || !maskNumbers || (l.id == revealLead && System.currentTimeMillis() < revealUntil)
     var offices by mutableStateOf(Attend.DEFAULT_OFFICES)
         private set
     var myAtt by mutableStateOf<Map<String, Any?>?>(null)
@@ -149,6 +161,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             if (e != null) { message = "Leads did not load: " + e.localizedMessage; return@addSnapshotListener }
             leads = s?.documents?.map { Lead(it.id, it.data ?: emptyMap()) } ?: emptyList()
             leadsLoaded = true
+        }
+        regs += db.collection("settings").document("app").addSnapshotListener { s, e ->
+            if (e != null) return@addSnapshotListener
+            maskNumbers = s?.getBoolean("maskNumbers") ?: true
+            clearCallLog = s?.getBoolean("clearCallLog") ?: true
         }
         regs += db.collection("settings").document("offices").addSnapshotListener { s, e ->
             if (e != null) return@addSnapshotListener
@@ -287,7 +304,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             revealUntil = System.currentTimeMillis() + 3 * 60_000L
             val revealed = p.leadId
             viewModelScope.launch { delay(3 * 60_000L); if (revealLead == revealed) { revealLead = null; revealUntil = 0L } }
-            if (!isAdmin) {
+            if (!isAdmin && clearCallLog) {
                 CallHelper.deleteFromCallLog(ctx, p.mobile)
                 val appCtx = ctx.applicationContext
                 viewModelScope.launch { delay(8000); CallHelper.deleteFromCallLog(appCtx, p.mobile) }
