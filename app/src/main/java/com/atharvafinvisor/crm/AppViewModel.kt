@@ -591,6 +591,20 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** Admin: change a team member's mobile number. */
+    fun setMemberMobile(id: String, mobile: String, onDone: () -> Unit) = viewModelScope.launch {
+        if (!isAdmin) return@launch
+        val m = mobile.filter { it.isDigit() }.takeLast(10)
+        if (m.length != 10) { message = "Enter a 10-digit mobile number"; return@launch }
+        try {
+            db.collection("users").document(id).update("mobile", m).await()
+            message = "Mobile number updated"
+            onDone()
+        } catch (e: Exception) {
+            message = "Not saved: " + e.localizedMessage
+        }
+    }
+
     fun openTeam() {
         if (!isAdmin) return
         showTeam = true

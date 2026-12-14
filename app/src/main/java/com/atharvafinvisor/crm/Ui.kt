@@ -668,7 +668,24 @@ private fun MemberCard(vm: AppViewModel, m: AppViewModel.Member) {
                     fontSize = 12.sp, color = if (!m.active || m.role == "pending") Bad else Muted
                 )
             }
-            if (m.mobile.isNotEmpty()) Text(m.mobile, fontSize = 13.sp, color = Muted)
+            var editMob by remember(m.id) { mutableStateOf(false) }
+            var mob by remember(m.id, m.mobile) { mutableStateOf(m.mobile) }
+            if (editMob) {
+                OutlinedTextField(
+                    mob, { mob = it.filter { ch -> ch.isDigit() }.take(10) }, label = { Text("Mobile no") },
+                    singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(onClick = { vm.setMemberMobile(m.id, mob) { editMob = false } }) { Text("Save") }
+                    TextButton(onClick = { mob = m.mobile; editMob = false }) { Text("Cancel") }
+                }
+            } else {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(m.mobile.ifEmpty { "No mobile number" }, fontSize = 13.sp, color = Muted, modifier = Modifier.weight(1f))
+                    TextButton(onClick = { editMob = true }) { Text("✎ Edit mobile", fontSize = 13.sp) }
+                }
+            }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Mini("Leads", (vm.leadCounts[m.id] ?: 0L).toString(), Modifier.weight(1f))
                 Mini("Calls", c.size.toString(), Modifier.weight(1f))
