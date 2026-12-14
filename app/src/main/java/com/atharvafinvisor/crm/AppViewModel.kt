@@ -176,6 +176,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             clearCallLog = s?.getBoolean("clearCallLog") ?: true
             useExotel = s?.getBoolean("exotel") ?: false
             driveUrl = s?.getString("driveUrl").orEmpty()
+            recAutoClean = s?.getBoolean("recAutoClean") ?: true
+            recDropNotInt = s?.getBoolean("recDropNotInt") ?: true
         }
         regs += db.collection("settings").document("offices").addSnapshotListener { s, e ->
             if (e != null) return@addSnapshotListener
@@ -405,19 +407,29 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Sends the recording to the Apps Script web app, which saves it in the company Google Drive and returns its link. */
     private suspend fun uploadToDrive(uri: Uri, fname: String, ext: String, leadId: String): String {
-        val token = auth.currentUser?.getIdToken(false)?.await()?.token ?: throw Exception("not signed in")
         val ctx = getApplication<Application>()
+        val bytes = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            ctx.contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: throw Exception("file not readable")
+        }
+        if (bytes.size > 30 * 1024 * 1024) throw Exception("file too large")
+        val mime = when (ext.lowercase()) { "mp3" -> "audio/mpeg"; "amr" -> "audio/amr"; "wav" -> "audio/wav"; "aac" -> "audio/aac"; "ogg" -> "audio/ogg"; else -> "audio/mp4" }
+        val j = driveCall(org.json.JSONObject().apply {
+            put("action", "upload"); put("name", fname); put("mime", mime); put("lead", leadId); put("who", name)
+            put("data", android.util.Base64.encodeToString(bytes, android.util.Base64.NO_WRAP))
+        })
+        return j.getString("url")
+    }
+
+    /** Posts one request to the Drive recordings web app (adds the sign-in token) and returns its JSON reply. */
+    private suspend fun driveCall(req: org.json.JSONObject): org.json.JSONObject {
+        if (!driveUrl.startsWith("https://")) throw Exception("Drive recording link not set")
+        val token = auth.currentUser?.getIdToken(false)?.await()?.token ?: throw Exception("not signed in")
+        req.put("idToken", token)
         return kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-            val bytes = ctx.contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: throw Exception("file not readable")
-            if (bytes.size > 30 * 1024 * 1024) throw Exception("file too large")
-            val mime = when (ext.lowercase()) { "mp3" -> "audio/mpeg"; "amr" -> "audio/amr"; "wav" -> "audio/wav"; "aac" -> "audio/aac"; "ogg" -> "audio/ogg"; else -> "audio/mp4" }
-            val body = org.json.JSONObject().apply {
-                put("idToken", token); put("name", fname); put("mime", mime); put("lead", leadId); put("who", name)
-                put("data", android.util.Base64.encodeToString(bytes, android.util.Base64.NO_WRAP))
-            }.toString().toByteArray()
+            val body = req.toString().toByteArray()
             var c = (java.net.URL(driveUrl).openConnection() as java.net.HttpURLConnection).apply {
                 requestMethod = "POST"; doOutput = true; instanceFollowRedirects = false
-                connectTimeout = 20000; readTimeout = 120000
+                connectTimeout = 20000; readTimeout = 300000
                 setRequestProperty("Content-Type", "application/json")
             }
             c.outputStream.use { it.write(body) }
@@ -429,11 +441,49 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     instanceFollowRedirects = false; connectTimeout = 20000; readTimeout = 60000
                 }
             }
-            val text = (if (c.responseCode in 200..299) c.inputStream else c.errorStream)?.bufferedReader()?.use { it.readText() }.orEmpty()
+            val code = c.responseCode
+            val text = (if (code in 200..299) c.inputStream else c.errorStream)?.bufferedReader()?.use { it.readText() }.orEmpty()
             c.disconnect()
-            val j = try { org.json.JSONObject(text) } catch (_: Exception) { throw Exception("server reply ${c.responseCode}") }
-            if (!j.optBoolean("ok")) throw Exception(j.optString("error", "upload refused"))
-            j.getString("url")
+            val j = try { org.json.JSONObject(text) } catch (_: Exception) { throw Exception("server reply $code") }
+            if (!j.optBoolean("ok")) throw Exception(j.optString("error", "request refused"))
+            j
+        }
+    }
+
+    // ---- Admin: recording storage ----
+    var recAutoClean by mutableStateOf(true)
+        private set
+    var recDropNotInt by mutableStateOf(true)
+        private set
+    var driveInfo by mutableStateOf<String?>(null)
+        private set
+    var driveBusy by mutableStateOf(false)
+        private set
+
+    fun loadDriveStatus() = viewModelScope.launch {
+        if (!isAdmin || driveBusy) return@launch
+        driveBusy = true
+        try {
+            val j = driveCall(org.json.JSONObject().put("action", "status"))
+            val mb = j.optLong("recBytes") / 1048576
+            driveInfo = "Drive ${j.optDouble("usedPct")}% full · ${j.optInt("files")} recordings (${mb} MB) · ${j.optInt("kept")} kept as Interested/Follow-up"
+        } catch (e: Exception) {
+            driveInfo = "Drive status not available: " + e.localizedMessage
+        } finally { driveBusy = false }
+    }
+
+    fun cleanDriveNow() = viewModelScope.launch {
+        if (!isAdmin || driveBusy) return@launch
+        driveBusy = true
+        driveInfo = "Cleaning… this can take a few minutes"
+        try {
+            val j = driveCall(org.json.JSONObject().put("action", "clean"))
+            message = "Deleted ${j.optInt("deleted")} recordings, freed ${j.optInt("freedMB")} MB"
+            driveBusy = false
+            loadDriveStatus()
+        } catch (e: Exception) {
+            driveInfo = "Clean failed: " + e.localizedMessage
+            driveBusy = false
         }
     }
 
@@ -473,6 +523,15 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                         message = "Recording upload is not set up yet — call saved without recording"
                     }
                 }
+            }
+
+            // Tell Drive the outcome: Not-interested recordings are deleted, the rest are labelled for clean-up.
+            val recUrl = rec?.get("url") as? String
+            if (recUrl != null && recUrl.contains("drive.google.com") && driveUrl.startsWith("https://")) {
+                try {
+                    val t = driveCall(org.json.JSONObject().put("action", "tag").put("url", recUrl).put("disp", d.key))
+                    if (t.optBoolean("deleted")) rec = null
+                } catch (_: Exception) { }
             }
 
             var stage = f.stageOverride.ifEmpty { lead.stage }

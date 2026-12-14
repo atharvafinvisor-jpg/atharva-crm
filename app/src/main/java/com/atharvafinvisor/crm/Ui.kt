@@ -634,6 +634,19 @@ private fun TeamScreen(vm: AppViewModel) {
                 Text("Remove numbers from phone call log after each call", modifier = Modifier.weight(1f), fontSize = 14.sp)
                 Switch(checked = vm.clearCallLog, onCheckedChange = { vm.setAppFlag("clearCallLog", it) })
             }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Delete Not-interested call recordings", modifier = Modifier.weight(1f), fontSize = 14.sp)
+                Switch(checked = vm.recDropNotInt, onCheckedChange = { vm.setAppFlag("recDropNotInt", it) })
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("When Drive is 85% full, keep only Interested / Follow-up recordings", modifier = Modifier.weight(1f), fontSize = 14.sp)
+                Switch(checked = vm.recAutoClean, onCheckedChange = { vm.setAppFlag("recAutoClean", it) })
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(vm.driveInfo ?: "Recordings storage", modifier = Modifier.weight(1f), fontSize = 12.sp, color = Muted)
+                TextButton(onClick = { vm.loadDriveStatus() }, enabled = !vm.driveBusy) { Text("Check") }
+                TextButton(onClick = { vm.cleanDriveNow() }, enabled = !vm.driveBusy) { Text("Clean now") }
+            }
         }
         Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Stat("Calls", all.size.toString(), Modifier.weight(1f))
