@@ -617,10 +617,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun saveProfile(mobile: String, address: String, photo: Bitmap?) = viewModelScope.launch {
         val u = uid ?: return@launch
         val m = mobile.filter { it.isDigit() }.takeLast(10)
-        if (m.length != 10) { message = "Enter a 10-digit mobile number"; return@launch }
+        if (isAdmin && m.length != 10) { message = "Enter a 10-digit mobile number"; return@launch }
         attBusy = true
         try {
-            val upd = mutableMapOf<String, Any>("mobile" to m, "address" to address.trim())
+            // Only the admin may change a mobile number; telecallers save address and photo only.
+            val upd = mutableMapOf<String, Any>("address" to address.trim())
+            if (isAdmin) upd["mobile"] = m
             if (photo != null) upd["photo"] = Attend.toBase64(photo, 320)
             db.collection("users").document(u).update(upd).await()
             message = "Profile saved"

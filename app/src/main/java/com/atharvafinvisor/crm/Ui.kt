@@ -444,11 +444,16 @@ private fun ProfileScreen(vm: AppViewModel) {
                     ProfRow("Office address", Attend.OFFICE_ADDRESS[office] ?: "")
                 }
             }
-            OutlinedTextField(
+            if (vm.isAdmin) OutlinedTextField(
                 mobile, { mobile = it.filter { c -> c.isDigit() }.take(10) }, label = { Text("Mobile no") },
                 modifier = Modifier.fillMaxWidth(), singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone)
-            )
+            ) else Card(shape = RoundedCornerShape(12.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
+                Column(Modifier.fillMaxWidth().padding(14.dp)) {
+                    ProfRow("Mobile no", vm.prof("mobile").ifEmpty { "—" })
+                    Text("Only the admin can change the mobile number", fontSize = 12.sp, color = Muted)
+                }
+            }
             OutlinedTextField(
                 address, { address = it }, label = { Text("Home address") },
                 modifier = Modifier.fillMaxWidth(), minLines = 3
