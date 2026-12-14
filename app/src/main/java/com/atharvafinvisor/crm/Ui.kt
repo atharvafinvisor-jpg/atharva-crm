@@ -631,10 +631,6 @@ private fun TeamScreen(vm: AppViewModel) {
                 Switch(checked = vm.maskNumbers, onCheckedChange = { vm.setAppFlag("maskNumbers", it) })
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Call through Exotel (company number, auto recording)", modifier = Modifier.weight(1f), fontSize = 14.sp)
-                Switch(checked = vm.useExotel, onCheckedChange = { vm.setAppFlag("exotel", it) })
-            }
-            Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("Remove numbers from phone call log after each call", modifier = Modifier.weight(1f), fontSize = 14.sp)
                 Switch(checked = vm.clearCallLog, onCheckedChange = { vm.setAppFlag("clearCallLog", it) })
             }
