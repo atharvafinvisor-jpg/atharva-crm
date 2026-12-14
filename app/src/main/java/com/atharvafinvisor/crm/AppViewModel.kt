@@ -84,6 +84,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         private set
     var useExotel by mutableStateOf(false)
         private set
+    // Google Apps Script web app that saves recordings to the company Google Drive (settings/app.driveUrl).
+    private var driveUrl: String = ""
     var exotelState by mutableStateOf<String?>(null)
         private set
     private var exotelReg: ListenerRegistration? = null
@@ -172,6 +174,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             maskNumbers = s?.getBoolean("maskNumbers") ?: true
             clearCallLog = s?.getBoolean("clearCallLog") ?: true
             useExotel = s?.getBoolean("exotel") ?: false
+            driveUrl = s?.getString("driveUrl").orEmpty()
         }
         regs += db.collection("settings").document("offices").addSnapshotListener { s, e ->
             if (e != null) return@addSnapshotListener
@@ -364,6 +367,40 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** Sends the recording to the Apps Script web app, which saves it in the company Google Drive and returns its link. */
+    private suspend fun uploadToDrive(uri: Uri, fname: String, ext: String, leadId: String): String {
+        val token = auth.currentUser?.getIdToken(false)?.await()?.token ?: throw Exception("not signed in")
+        val ctx = getApplication<Application>()
+        return kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            val bytes = ctx.contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: throw Exception("file not readable")
+            if (bytes.size > 30 * 1024 * 1024) throw Exception("file too large")
+            val mime = when (ext.lowercase()) { "mp3" -> "audio/mpeg"; "amr" -> "audio/amr"; "wav" -> "audio/wav"; "aac" -> "audio/aac"; "ogg" -> "audio/ogg"; else -> "audio/mp4" }
+            val body = org.json.JSONObject().apply {
+                put("idToken", token); put("name", fname); put("mime", mime); put("lead", leadId); put("who", name)
+                put("data", android.util.Base64.encodeToString(bytes, android.util.Base64.NO_WRAP))
+            }.toString().toByteArray()
+            var c = (java.net.URL(driveUrl).openConnection() as java.net.HttpURLConnection).apply {
+                requestMethod = "POST"; doOutput = true; instanceFollowRedirects = false
+                connectTimeout = 20000; readTimeout = 120000
+                setRequestProperty("Content-Type", "application/json")
+            }
+            c.outputStream.use { it.write(body) }
+            var hops = 0
+            while (c.responseCode in 300..399 && hops++ < 5) {   // Apps Script answers a POST with a redirect to its result
+                val loc = c.getHeaderField("Location") ?: break
+                c.disconnect()
+                c = (java.net.URL(loc).openConnection() as java.net.HttpURLConnection).apply {
+                    instanceFollowRedirects = false; connectTimeout = 20000; readTimeout = 60000
+                }
+            }
+            val text = (if (c.responseCode in 200..299) c.inputStream else c.errorStream)?.bufferedReader()?.use { it.readText() }.orEmpty()
+            c.disconnect()
+            val j = try { org.json.JSONObject(text) } catch (_: Exception) { throw Exception("server reply ${c.responseCode}") }
+            if (!j.optBoolean("ok")) throw Exception(j.optString("error", "upload refused"))
+            j.getString("url")
+        }
+    }
+
     fun saveCall(lead: Lead, f: CallForm, onDone: () -> Unit) = viewModelScope.launch {
         val u = uid ?: return@launch
         val d = C.disp(f.disp) ?: run { message = "Choose the call outcome"; return@launch }
@@ -376,14 +413,24 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             if (rec == null && o != null && o.leadId == lead.id && !o.recUrl.isNullOrEmpty())
                 rec = mapOf("url" to o.recUrl, "src" to "exotel")
             if (rec == null && o != null && o.leadId == lead.id && o.recordingUri != null) {
-                try {
-                    val ext = o.recordingName?.substringAfterLast('.', "m4a")?.take(5) ?: "m4a"
-                    val ref = FirebaseStorage.getInstance().reference
-                        .child("recordings/$u/${lead.id}_$at.$ext")
-                    ref.putFile(Uri.parse(o.recordingUri)).await()
-                    rec = mapOf("url" to ref.downloadUrl.await().toString(), "name" to (o.recordingName ?: ""))
-                } catch (e: Exception) {
-                    message = "Recording upload failed (is Firebase Storage enabled?) — call saved without recording"
+                val ext = o.recordingName?.substringAfterLast('.', "m4a")?.take(5) ?: "m4a"
+                val fname = "${lead.name.ifEmpty { "lead" }}_${lead.mobile.takeLast(4)}_${java.text.SimpleDateFormat("dd-MM-yyyy_HH-mm", java.util.Locale.US).format(java.util.Date(at))}.$ext"
+                if (driveUrl.startsWith("https://")) {
+                    try {
+                        val url = uploadToDrive(Uri.parse(o.recordingUri), fname, ext, lead.id)
+                        rec = mapOf("url" to url, "name" to fname, "src" to "drive")
+                    } catch (e: Exception) {
+                        message = "Recording upload to Drive failed (${e.localizedMessage}) — call saved without recording"
+                    }
+                } else {
+                    try {
+                        val ref = FirebaseStorage.getInstance().reference
+                            .child("recordings/$u/${lead.id}_$at.$ext")
+                        ref.putFile(Uri.parse(o.recordingUri)).await()
+                        rec = mapOf("url" to ref.downloadUrl.await().toString(), "name" to (o.recordingName ?: ""))
+                    } catch (e: Exception) {
+                        message = "Recording upload is not set up yet — call saved without recording"
+                    }
                 }
             }
 
