@@ -116,5 +116,6 @@ data class Outcome(
     val durationSec: Long,
     val recordingUri: String?,
     val recordingName: String?,
-    val note: String
+    val note: String,
+    val recUrl: String? = null
 )

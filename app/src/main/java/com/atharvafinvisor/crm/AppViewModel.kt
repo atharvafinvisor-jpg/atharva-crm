@@ -82,6 +82,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         private set
     var clearCallLog by mutableStateOf(true)
         private set
+    var useExotel by mutableStateOf(false)
+        private set
+    var exotelState by mutableStateOf<String?>(null)
+        private set
+    private var exotelReg: ListenerRegistration? = null
     fun setAppFlag(key: String, value: Boolean) = viewModelScope.launch {
         if (!isAdmin) return@launch
         try {
@@ -166,6 +171,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             if (e != null) return@addSnapshotListener
             maskNumbers = s?.getBoolean("maskNumbers") ?: true
             clearCallLog = s?.getBoolean("clearCallLog") ?: true
+            useExotel = s?.getBoolean("exotel") ?: false
         }
         regs += db.collection("settings").document("offices").addSnapshotListener { s, e ->
             if (e != null) return@addSnapshotListener
@@ -258,6 +264,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     // ---------- calling ----------
     fun call(ctx: Context, lead: Lead) {
+        if (useExotel) { exotelCall(lead); return }
         if (!isAdmin && !CallHelper.has(ctx, android.Manifest.permission.WRITE_CALL_LOG)) {
             message = "Allow the Call logs permission for Atharva CRM, then call again"
             try {
@@ -273,6 +280,39 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         outcome = null
         openLeadId = lead.id
         CallHelper.startCall(ctx, lead.id, lead.mobile)
+    }
+
+    /** Exotel click-to-call: Exotel rings this user's mobile, then the customer; the result comes back by webhook. */
+    private fun exotelCall(lead: Lead) = viewModelScope.launch {
+        nextCall = null
+        outcome = null
+        openLeadId = lead.id
+        exotelState = "Connecting… Exotel will ring your phone first. Pick up to talk to the customer."
+        try {
+            val r = com.google.firebase.functions.FirebaseFunctions.getInstance("asia-south1")
+                .getHttpsCallable("exotelCall").call(mapOf("leadId" to lead.id)).await()
+            val sid = (r.getData() as? Map<*, *>)?.get("callSid") as? String ?: throw Exception("no call id")
+            exotelReg?.remove()
+            exotelReg = db.collection("exotelCalls").document(sid).addSnapshotListener { s, e ->
+                if (e != null || s == null || !s.exists()) return@addSnapshotListener
+                if (s.getLong("endedAt") != null) {
+                    val dur = s.getLong("durationSec") ?: 0L
+                    val url = s.getString("recordingUrl").orEmpty()
+                    val st = s.getString("status").orEmpty()
+                    outcome = Outcome(
+                        lead.id, dur > 0, dur, null, null,
+                        if (dur > 0) "Exotel call lasted ${fmtDur(dur)}" + (if (url.isNotEmpty()) " · recording saved ✓" else "")
+                        else "Call did not connect ($st)",
+                        url.ifEmpty { null }
+                    )
+                    exotelState = null
+                    exotelReg?.remove(); exotelReg = null
+                } else exotelState = "Call in progress through Exotel…"
+            }
+        } catch (e: Exception) {
+            exotelState = null
+            message = "Exotel call failed: " + e.localizedMessage
+        }
     }
 
     /** Called when the app comes back to the front, e.g. after a call ends. */
@@ -333,6 +373,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             var rec: Map<String, Any>? = null
             if (f.recLink.startsWith("https://")) rec = mapOf("url" to f.recLink)
             val o = outcome
+            if (rec == null && o != null && o.leadId == lead.id && !o.recUrl.isNullOrEmpty())
+                rec = mapOf("url" to o.recUrl, "src" to "exotel")
             if (rec == null && o != null && o.leadId == lead.id && o.recordingUri != null) {
                 try {
                     val ext = o.recordingName?.substringAfterLast('.', "m4a")?.take(5) ?: "m4a"

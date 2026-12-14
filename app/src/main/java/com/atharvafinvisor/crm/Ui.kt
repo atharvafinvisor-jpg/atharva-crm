@@ -631,6 +631,10 @@ private fun TeamScreen(vm: AppViewModel) {
                 Switch(checked = vm.maskNumbers, onCheckedChange = { vm.setAppFlag("maskNumbers", it) })
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Call through Exotel (company number, auto recording)", modifier = Modifier.weight(1f), fontSize = 14.sp)
+                Switch(checked = vm.useExotel, onCheckedChange = { vm.setAppFlag("exotel", it) })
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("Remove numbers from phone call log after each call", modifier = Modifier.weight(1f), fontSize = 14.sp)
                 Switch(checked = vm.clearCallLog, onCheckedChange = { vm.setAppFlag("clearCallLog", it) })
             }
@@ -777,6 +781,7 @@ private fun LeadScreen(vm: AppViewModel, l: Lead) {
                     modifier = Modifier.height(52.dp)
                 ) { Text("WhatsApp") }
             }
+            vm.exotelState?.let { Text(it, color = Accent, fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp)) }
             Spacer(Modifier.height(14.dp))
             OutcomeForm(vm, l)
             Spacer(Modifier.height(14.dp))
