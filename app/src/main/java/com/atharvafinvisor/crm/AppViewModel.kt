@@ -17,6 +17,7 @@ import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.ListenerRegistration
 import com.google.firebase.firestore.SetOptions
 import com.google.firebase.storage.FirebaseStorage
+import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
@@ -364,7 +365,42 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 rec?.uri?.toString(), rec?.name, note
             )
             checkingCall = false
+            rec?.let { r -> autoUpload(p.leadId, r, p.start) }
         }
+    }
+
+    // Recording uploads started automatically when a call ends, by lead id — saveCall waits for these instead of uploading again.
+    private val pendingRec = mutableMapOf<String, kotlinx.coroutines.Deferred<String?>>()
+
+    private fun recFileName(leadId: String, recName: String?, at: Long): Pair<String, String> {
+        val ext = recName?.substringAfterLast('.', "m4a")?.take(5) ?: "m4a"
+        val l = leads.firstOrNull { it.id == leadId }
+        val nm = (l?.name ?: "").ifEmpty { "lead" }
+        val tail = (l?.mobile ?: leadId).takeLast(4)
+        val stamp = java.text.SimpleDateFormat("dd-MM-yyyy_HH-mm", java.util.Locale.US).format(java.util.Date(at))
+        return "${nm}_${tail}_$stamp.$ext" to ext
+    }
+
+    /** Uploads the recording to Drive as soon as the call ends, so it is kept even if the telecaller never taps Save. */
+    private fun autoUpload(leadId: String, r: Recording, at: Long) {
+        val u = uid ?: return
+        if (!driveUrl.startsWith("https://")) return
+        val job = viewModelScope.async {
+            try {
+                val (fname, ext) = recFileName(leadId, r.name, at)
+                val url = uploadToDrive(r.uri, fname, ext, leadId)
+                db.collection("calllog").document(C.today() + "__" + u).set(
+                    hashMapOf("date" to C.today(), "agent" to u,
+                        "recs" to FieldValue.arrayUnion(hashMapOf("at" to at, "lead" to leadId, "name" to fname, "url" to url))),
+                    SetOptions.merge()
+                ).await()
+                val o = outcome
+                if (o != null && o.leadId == leadId && o.recUrl.isNullOrEmpty())
+                    outcome = o.copy(recUrl = url, note = o.note.replace("recording found ✓", "recording saved to Drive ✓"))
+                url
+            } catch (e: Exception) { null }
+        }
+        pendingRec[leadId] = job
     }
 
     /** Sends the recording to the Apps Script web app, which saves it in the company Google Drive and returns its link. */
@@ -410,11 +446,16 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             var rec: Map<String, Any>? = null
             if (f.recLink.startsWith("https://")) rec = mapOf("url" to f.recLink)
             val o = outcome
-            if (rec == null && o != null && o.leadId == lead.id && !o.recUrl.isNullOrEmpty())
-                rec = mapOf("url" to o.recUrl, "src" to "exotel")
+            if (rec == null && o != null && o.leadId == lead.id) {
+                val done = pendingRec.remove(lead.id)?.let { j ->
+                    if (!j.isCompleted) message = "Saving the recording to Drive…"
+                    j.await()
+                }
+                val url = done ?: o.recUrl
+                if (!url.isNullOrEmpty()) rec = mapOf("url" to url, "src" to "drive")
+            }
             if (rec == null && o != null && o.leadId == lead.id && o.recordingUri != null) {
-                val ext = o.recordingName?.substringAfterLast('.', "m4a")?.take(5) ?: "m4a"
-                val fname = "${lead.name.ifEmpty { "lead" }}_${lead.mobile.takeLast(4)}_${java.text.SimpleDateFormat("dd-MM-yyyy_HH-mm", java.util.Locale.US).format(java.util.Date(at))}.$ext"
+                val (fname, ext) = recFileName(lead.id, o.recordingName, at)
                 if (driveUrl.startsWith("https://")) {
                     try {
                         val url = uploadToDrive(Uri.parse(o.recordingUri), fname, ext, lead.id)
