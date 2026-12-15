@@ -303,7 +303,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             "Aapko loan chahiye to neeche ek link dabayein:\n" +
             "✅ Interested: $base&a=y\n" +
             "❌ Not Interested: $base&a=n\n\n" +
-            "Baat karni ho to isi number par reply ya call karein.\n– Sabhi Bank, Sahi Loans"
+            "Baat karni ho to isi number par reply ya call karein.\n" +
+            "Hamari website: https://atharvafinvisor.com\n– Sabhi Bank, Sahi Loans"
         try {
             waHold = true
             ctx.startActivity(
