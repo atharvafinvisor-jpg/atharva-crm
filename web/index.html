@@ -160,7 +160,7 @@ const S={db:null,assets:null,owner:false,leads:[],logs:[],team:[],me:null,loaded
 const member=id=>S.team.find(m=>m.id===id);
 const mname=id=>member(id)?.name||(id?'—':'Unassigned');
 const meM=()=>member(S.me);
-const isAdmin=()=>S.owner||(meM()?.active!==false&&['Admin','Team Leader'].includes(meM()?.role));
+const isAdmin=()=>S.owner||(meM()?.active!==false&&['Admin'].includes(meM()?.role));
 const isSub=()=>!S.owner&&meM()?.active!==false&&meM()?.role==='Sub-DSA';
 const isMgr=()=>isAdmin()||isSub();
 const teamIds=()=>[S.me,...(S.allTeam||S.team).filter(m=>m.tl===S.me&&m.id!==S.me&&m.active!==false).map(m=>m.id)];
@@ -418,7 +418,7 @@ V.attendance={shell:()=>`<div class="vh"><div><h2>Attendance</h2><div class="mut
   $('#alst').innerHTML=`<div class="scroll"><table class="stack"><thead><tr><th>Code</th><th>Name</th><th>Check in</th><th>Check out</th><th class="r">Hours</th></tr></thead><tbody>${staff.map(m=>{const a=by[m.id]||{},i=a.in,o=a.out,h=i&&o&&o.at>i.at?((o.at-i.at)/3600000).toFixed(1):'';return`<tr><td class="num">${esc(m.empCode||'')}</td><td><b>${esc(m.name)}</b><br><small class="mut">${esc(m.role)}</small></td><td>${cell(i)}</td><td>${cell(o)}</td><td class="r num">${h}</td></tr>`}).join('')}</tbody></table></div>`;
   document.querySelectorAll('[data-big]').forEach(im=>im.onclick=()=>{const w=window.open('');if(w)w.document.write('<img src="data:image/jpeg;base64,'+im.dataset.big+'" style="max-width:100%">')});
  }};
-V.team={shell:()=>`<div class="vh"><div><h2>Team</h2><div class="mut">Telecallers, team leaders and sub-DSAs. Admins and Team Leaders can allot data and see everyone's reports.</div></div></div>
+V.team={shell:()=>`<div class="vh"><div><h2>Team</h2><div class="mut">Telecallers, team leaders and sub-DSAs. Only the Admin can allot data, change settings and see everyone's reports.</div></div></div>
   <div class="card" style="margin-bottom:12px" id="tadd" hidden><h3>Add a new telecaller</h3><p class="mut" style="margin:6px 0 10px">Enter their details. They get an email to set their own password, then log in to the app with that email.</p>
    <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center"><input id="tan" placeholder="Full name" style="flex:1 1 160px"><input id="tam" placeholder="Mobile" inputmode="numeric" style="flex:1 1 130px"><input id="tae" type="email" placeholder="Email (full, e.g. name@gmail.com)" style="flex:2 1 220px"><select id="tar" style="flex:0 1 140px"><option>Telecaller</option><option>Sub-DSA</option></select><button class="btn" id="tab">Add telecaller</button></div></div>
   <div class="card" style="margin-bottom:12px"><h3>Or: they register themselves</h3><p class="mut" style="margin:6px 0 0">A telecaller can also tap "Register" in the Android app. They appear here as <b>pending</b> — set their role to "Telecaller" and they start getting leads.</p></div>
