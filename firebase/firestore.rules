@@ -42,6 +42,21 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
+    // WhatsApp reply links. The customer opens r.html?t=<token> without logging in and may only
+    // set their answer (yes / no). The telecaller who sent it, or an admin, marks it synced to the lead.
+    match /waresp/{t} {
+      allow get: if true;
+      allow list: if isAdmin() || (approved() && resource.data.agent == request.auth.uid);
+      allow create: if approved() && request.resource.data.agent == request.auth.uid
+        && t.size() >= 16 && request.resource.data.synced == false && !('ans' in request.resource.data);
+      allow update: if (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['ans', 'ansAt', 'synced'])
+          && request.resource.data.ans in ['yes', 'no'] && request.resource.data.ansAt is int
+          && request.resource.data.synced == false)
+        || ((isAdmin() || (approved() && resource.data.agent == request.auth.uid))
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['synced']));
+      allow delete: if isAdmin();
+    }
+
     match /settings/{id} {
       allow read: if approved();
       allow write: if isAdmin();
