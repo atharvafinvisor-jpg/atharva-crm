@@ -219,7 +219,7 @@ private fun HomeScreen(vm: AppViewModel) {
     }
     var tab by rememberSaveable { mutableStateOf(0) }
     val lists = listOf(
-        "Today/overdue" to vm.dueFollowUps(), "New" to vm.fresh(),
+        "Today/overdue" to vm.dueFollowUps(), "WhatsApp ✅" to vm.waInterested(), "New" to vm.fresh(),
         "Upcoming" to vm.upcoming(), "All" to vm.all()
     )
     Column(Modifier.fillMaxSize()) {
@@ -769,6 +769,10 @@ private fun LeadCard(l: Lead, showNumber: Boolean, onClick: () -> Unit) {
                 Text(C.stageLabel(l.stage), fontSize = 12.sp, color = if (l.isClosed) Bad else Ink, fontWeight = FontWeight.Medium)
             }
             Text("${if (showNumber) l.mobile else l.maskedMobile} · ${l.city}${if (l.product.isNotEmpty()) " · " + l.product.substringBefore(" - ") else ""}", color = Muted, fontSize = 13.sp)
+            if (l.waAns.isNotEmpty()) Text(
+                (if (l.waAns == "yes") "✅ WhatsApp: Interested" else "❌ WhatsApp: Not interested") + " · " + C.timeOf(l.waAt),
+                fontSize = 13.sp, color = if (l.waAns == "yes") Ok else Bad, fontWeight = FontWeight.Medium
+            )
             if (l.lastDisp.isNotEmpty() || l.nextFU.isNotEmpty()) {
                 Spacer(Modifier.height(4.dp))
                 Row {
@@ -868,6 +872,7 @@ private fun OutcomeForm(vm: AppViewModel, l: Lead) {
     var stage by remember(o) { mutableStateOf("") }
     var product by remember(o, l.id) { mutableStateOf(l.product) }
     var stageMenu by remember { mutableStateOf(false) }
+    var sendWa by remember(o) { mutableStateOf(true) }
 
     Card(shape = RoundedCornerShape(12.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -957,6 +962,14 @@ private fun OutcomeForm(vm: AppViewModel, l: Lead) {
                 }
             }
 
+            if (disp in C.WA_DISPS) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Switch(checked = sendWa, onCheckedChange = { sendWa = it })
+                    Spacer(Modifier.width(8.dp))
+                    Text("📲 Save ke baad customer ko WhatsApp bhejein (Interested / Not Interested link ke saath)", fontSize = 13.sp)
+                }
+            }
+
             HorizontalDivider()
             Button(
                 onClick = {
@@ -966,7 +979,10 @@ private fun OutcomeForm(vm: AppViewModel, l: Lead) {
                     if (link.isNotEmpty() && !link.startsWith("https://")) { vm.message = "Link must start with https://"; return@Button }
                     vm.saveCall(
                         l, CallForm(c, disp, interest, fu, ft, remark.trim(), o?.durationSec ?: 0L, link.trim(), stage, product)
-                    ) { vm.openLeadId = null }
+                    ) {
+                        vm.openLeadId = null
+                        if (sendWa && disp in C.WA_DISPS) vm.sendWhatsApp(ctx, l)
+                    }
                 },
                 enabled = !vm.busy, modifier = Modifier.fillMaxWidth().height(52.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = Ink)

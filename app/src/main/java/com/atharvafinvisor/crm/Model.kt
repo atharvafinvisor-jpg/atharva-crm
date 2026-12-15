@@ -49,6 +49,8 @@ object C {
     )
 
     fun disp(key: String?): Disp? = DISPS.firstOrNull { it.key == key }
+    /** Outcomes after which the telecaller is offered the WhatsApp message with reply links. */
+    val WA_DISPS = setOf("Ringing", "Busy", "Switched Off", "Not Reachable")
     fun stageLabel(s: String?): String {
         val k = if (s.isNullOrEmpty()) "New" else s
         return STAGES.firstOrNull { it.first == k }?.second ?: k
@@ -102,6 +104,8 @@ class Lead(val id: String, private val m: Map<String, Any?>) {
     val lastCallAt get() = n("lastCallAt")
     val createdAt get() = n("createdAt")
     val isClosed get() = stage in C.CLOSED
+    val waAns get() = s("waAns")
+    val waAt get() = n("waAt")
     /** Number as shown to telecallers: first 2 and last 2 digits only. */
     val maskedMobile: String get() = if (mobile.length >= 4) mobile.take(2) + "xxxxxx" + mobile.takeLast(2) else "xxxxxxxxxx"
 

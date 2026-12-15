@@ -169,6 +169,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             if (e != null) { message = "Leads did not load: " + e.localizedMessage; return@addSnapshotListener }
             leads = s?.documents?.map { Lead(it.id, it.data ?: emptyMap()) } ?: emptyList()
             leadsLoaded = true
+            syncWa()
         }
         regs += db.collection("settings").document("app").addSnapshotListener { s, e ->
             if (e != null) return@addSnapshotListener
@@ -195,6 +196,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         regs += db.collection("attendance").whereEqualTo("uid", u).addSnapshotListener { s, e ->
             if (e == null) myAttHistory = s?.documents?.mapNotNull { it.data }
                 ?.sortedByDescending { it["date"] as? String ?: "" }?.take(31) ?: emptyList()
+        }
+        regs += db.collection("waresp").whereEqualTo("agent", u).whereEqualTo("synced", false).addSnapshotListener { s, e ->
+            if (e != null) return@addSnapshotListener
+            waPending = s?.documents?.filter { it.getString("ans") in setOf("yes", "no") }
+                ?.map { it.id to (it.data ?: emptyMap()) } ?: emptyList()
+            syncWa()
         }
         regs += db.collection("calllog").document(C.today() + "__" + u).addSnapshotListener { s, e ->
             if (e != null) return@addSnapshotListener
@@ -254,7 +261,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun dueFollowUps(): List<Lead> {
         val t = C.today()
         return leads.filter { !it.isClosed && it.nextFU.isNotEmpty() && it.nextFU <= t }
-            .sortedBy { it.nextFU + it.fuTime }
+            .sortedWith(compareBy({ it.waAns != "yes" }, { it.nextFU + it.fuTime }))
     }
     // Doctor-loan (DL) leads are called first, then the rest in import order.
     fun fresh(): List<Lead> = leads.filter { it.attempts == 0L && !it.isClosed }
@@ -264,6 +271,88 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         return leads.filter { !it.isClosed && it.nextFU > t }.sortedBy { it.nextFU + it.fuTime }
     }
     fun all(): List<Lead> = leads.sortedByDescending { it.lastCallAt }
+    /** Customers who tapped "Interested" on the WhatsApp link, newest first. */
+    fun waInterested(): List<Lead> = leads.filter { it.waAns == "yes" && !it.isClosed }.sortedByDescending { it.waAt }
+
+    // ---------- WhatsApp message with Interested / Not interested links ----------
+    private var waPending: List<Pair<String, Map<String, Any?>>> = emptyList()
+    private val waSyncing = mutableSetOf<String>()
+    /** Set while WhatsApp is open after a save, so auto-dial waits until the telecaller comes back. */
+    private var waHoldNextFrom: String? = null
+    private var waHold = false
+
+    private fun newToken(): String {
+        val r = java.security.SecureRandom()
+        val abc = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789"
+        return (1..20).map { abc[r.nextInt(abc.length)] }.joinToString("")
+    }
+
+    /** Opens WhatsApp with the message ready for this customer; the telecaller only taps Send. */
+    fun sendWhatsApp(ctx: Context, lead: Lead) {
+        val u = uid ?: return
+        val mob = lead.mobile.filter { it.isDigit() }.takeLast(10)
+        if (mob.length != 10) { message = "Customer ka mobile number sahi nahi hai — WhatsApp nahi khula"; return }
+        val t = newToken()
+        // Not awaited: the write is queued even when offline, so WhatsApp opens at once.
+        db.collection("waresp").document(t).set(
+            mapOf("agent" to u, "lead" to lead.id, "by" to name, "at" to System.currentTimeMillis(), "synced" to false)
+        ).addOnFailureListener { message = "WhatsApp link save nahi hua: " + it.localizedMessage }
+        val base = BuildConfig.WEB_URL.ifEmpty { "https://atharvafinvisor-jpg.github.io/atharva-crm/" }.trimEnd('/') + "/r.html?t=" + t
+        val cust = lead.name.trim().ifEmpty { "Sir/Madam" }
+        val text = "Namaste $cust ji,\nAtharva Finvisor se ${name.trim()} ne aapko loan ke liye call kiya tha.\n\n" +
+            "Aapko loan chahiye to neeche ek link dabayein:\n" +
+            "✅ Interested: $base&a=y\n" +
+            "❌ Not Interested: $base&a=n\n\n" +
+            "Baat karni ho to isi number par reply ya call karein.\n– Sabhi Bank, Sahi Loans"
+        try {
+            waHold = true
+            ctx.startActivity(
+                android.content.Intent(android.content.Intent.ACTION_VIEW,
+                    Uri.parse("https://wa.me/91$mob?text=" + Uri.encode(text)))
+                    .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+            )
+        } catch (e: Exception) {
+            waHold = false
+            message = "WhatsApp nahi khula: " + e.localizedMessage
+        }
+    }
+
+    /** Copies customers' WhatsApp answers onto their leads (stage, follow-up, history). */
+    private fun syncWa() {
+        val u = uid ?: return
+        waPending.forEach { (t, d) ->
+            val lead = lead(d["lead"] as? String) ?: return@forEach
+            if (!waSyncing.add(t)) return@forEach
+            viewModelScope.launch {
+                try {
+                    val yes = d["ans"] == "yes"
+                    val at = (d["ansAt"] as? Number)?.toLong() ?: System.currentTimeMillis()
+                    val keep = lead.stage in C.ADVANCED
+                    val h = hashMapOf<String, Any?>(
+                        "at" to at, "agent" to u, "conn" to false,
+                        "disp" to (if (yes) "WhatsApp: Interested" else "WhatsApp: Not Interested"),
+                        "int" to (if (yes) "yes" else "no"),
+                        "remark" to "Customer ne WhatsApp link par " + (if (yes) "Interested" else "Not Interested") + " chuna"
+                    )
+                    val upd = hashMapOf<String, Any?>(
+                        "waAns" to (if (yes) "yes" else "no"), "waAt" to at,
+                        "hist" to (listOf(h) + lead.hist.take(79))
+                    )
+                    if (!keep) upd["stage"] = if (yes) "Interested" else "Not Interested"
+                    if (yes && !keep) { upd["nextFU"] = C.today(); upd["fuTime"] = "" }
+                    if (!yes && !keep) { upd["nextFU"] = ""; upd["fuTime"] = "" }
+                    db.batch()
+                        .update(db.collection("leads").document(lead.id), upd)
+                        .update(db.collection("waresp").document(t), "synced", true)
+                        .commit().await()
+                    if (yes) message = "✅ ${lead.name.ifEmpty { "Customer" }} ne WhatsApp par Interested chuna — 'WhatsApp ✅' tab dekhein"
+                } catch (_: Exception) {
+                } finally {
+                    waSyncing.remove(t)
+                }
+            }
+        }
+    }
 
     fun nextInQueue(exclude: String?): Lead? =
         (dueFollowUps() + fresh()).firstOrNull { it.id != exclude }
@@ -323,6 +412,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Called when the app comes back to the front, e.g. after a call ends. */
     fun onResume(ctx: Context) {
+        if (waHold) {
+            waHold = false
+            val from = waHoldNextFrom
+            waHoldNextFrom = null
+            if (from != null && autoDial) nextCall = nextInQueue(from)
+        }
         val p = CallHelper.pending(ctx) ?: return
         if (checkingCall) return
         if (System.currentTimeMillis() - p.start < 2500) return
@@ -572,7 +667,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             outcome = null
             message = "Call saved ✓"
             onDone()
-            if (autoDial) nextCall = nextInQueue(lead.id)
+            if (autoDial) { if (waHold) waHoldNextFrom = lead.id else nextCall = nextInQueue(lead.id) }
         } catch (e: Exception) {
             message = "Not saved: " + e.localizedMessage
         }
