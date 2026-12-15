@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Atharva Finvisor – Aapka jawab</title>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="config.js"></script>
+<style>
+:root{--bg:#fbf7ea;--ink:#0f2a5c;--mut:#5d626b;--ok:#137a3e;--bad:#b42318;--gold:#c8962b}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,"Noto Sans Devanagari",sans-serif;display:grid;place-items:center;padding:20px}
+.w{width:min(440px,100%);text-align:center;display:grid;gap:14px}
+.logo{width:min(240px,70%);margin:0 auto;display:block}
+h1{font-size:24px;margin:4px 0 0}
+p{margin:0;color:var(--mut)}
+.b{display:block;width:100%;padding:15px;border-radius:12px;border:2px solid;font-size:17px;font-weight:600;cursor:pointer;background:#fff}
+.y{border-color:var(--ok);color:var(--ok)}.n{border-color:var(--bad);color:var(--bad)}
+.y.on{background:var(--ok);color:#fff}.n.on{background:var(--bad);color:#fff}
+.tag{color:var(--gold);font-weight:700;margin-top:6px}
+a{color:var(--ink);font-weight:600}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<div class="w">
+  <img class="logo" src="https://raw.githubusercontent.com/atharvafinvisor-jpg/atharva-crm/main/app/src/main/res/mipmap-xxxhdpi/logo.png" alt="Atharva Finvisor">
+  <h1 id="h">Ek second…</h1>
+  <p id="m">Aapka jawab save ho raha hai.</p>
+  <div id="btns" hidden style="display:grid;gap:10px">
+    <button class="b y" data-a="yes">✅ Haan, mujhe loan mein interest hai</button>
+    <button class="b n" data-a="no">❌ Abhi interest nahi hai</button>
+  </div>
+  <p>Call ya WhatsApp: <a href="tel:+918817725717">88177 25717</a></p>
+  <div class="tag">Sabhi Bank, Sahi Loans</div>
+</div>
+<script>
+(function(){
+  var q=new URLSearchParams(location.search),t=(q.get('t')||'').replace(/[^A-Za-z0-9]/g,''),a=q.get('a');
+  var H=document.getElementById('h'),M=document.getElementById('m'),B=document.getElementById('btns');
+  var show=function(ans){
+    B.hidden=false;
+    B.querySelectorAll('button').forEach(function(x){x.classList.toggle('on',x.dataset.a===ans)});
+    if(ans==='yes'){H.textContent='Dhanyavaad! 🙏';M.textContent='Hamari team jald hi aapko call karegi.'}
+    else if(ans==='no'){H.textContent='Dhanyavaad';M.textContent='Koi baat nahi. Jab bhi loan ki zarurat ho, humein call ya WhatsApp karein.'}
+    else{H.textContent='Kya aapko loan chahiye?';M.textContent='Neeche ek option chunein.'}
+  };
+  if(t.length<16||!window.FIREBASE_CONFIG){H.textContent='Link sahi nahi hai';M.textContent='Kripya humein call ya WhatsApp karein.';return}
+  firebase.initializeApp(window.FIREBASE_CONFIG);
+  var ref=firebase.firestore().doc('waresp/'+t);
+  var save=function(ans){
+    H.textContent='Ek second…';M.textContent='Aapka jawab save ho raha hai.';
+    return ref.update({ans:ans,ansAt:Date.now(),synced:false}).then(function(){show(ans)},function(){
+      H.textContent='Jawab save nahi hua';M.textContent='Internet check karke dobara try karein, ya humein call karein.';B.hidden=false})
+  };
+  B.querySelectorAll('button').forEach(function(x){x.onclick=function(){save(x.dataset.a)}});
+  ref.get().then(function(s){
+    if(!s.exists){H.textContent='Yeh link purana ho gaya hai';M.textContent='Kripya humein call ya WhatsApp karein.';return}
+    var want=a==='y'?'yes':a==='n'?'no':'';
+    if(want&&s.get('ans')!==want)save(want);else show(s.get('ans')||'');
+  },function(){H.textContent='Page load nahi hua';M.textContent='Internet check karke dobara kholein.'});
+})();
+</script>
+</body>
+</html>
