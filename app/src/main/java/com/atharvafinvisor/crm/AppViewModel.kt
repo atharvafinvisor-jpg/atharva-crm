@@ -782,6 +782,20 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** Admin: change a team member's name. */
+    fun setMemberName(id: String, newName: String, onDone: () -> Unit) = viewModelScope.launch {
+        if (!isAdmin) return@launch
+        val n = newName.trim().replace(Regex("\\s+"), " ")
+        if (n.length < 2) { message = "Enter the name"; return@launch }
+        try {
+            db.collection("users").document(id).update("name", n).await()
+            message = "Name updated"
+            onDone()
+        } catch (e: Exception) {
+            message = "Not saved: " + e.localizedMessage
+        }
+    }
+
     /** Admin: change a team member's mobile number. */
     fun setMemberMobile(id: String, mobile: String, onDone: () -> Unit) = viewModelScope.launch {
         if (!isAdmin) return@launch

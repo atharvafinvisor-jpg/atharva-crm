@@ -692,8 +692,17 @@ private fun MemberCard(vm: AppViewModel, m: AppViewModel.Member) {
     val last = c.maxOfOrNull { (it["at"] as? Number)?.toLong() ?: 0L } ?: 0L
     Card(shape = RoundedCornerShape(12.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
         Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            var editName by remember(m.id) { mutableStateOf(false) }
+            var nm by remember(m.id, m.name) { mutableStateOf(m.name) }
+            if (editName) {
+                OutlinedTextField(nm, { nm = it.take(60) }, label = { Text("Name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(onClick = { vm.setMemberName(m.id, nm) { editName = false } }) { Text("Save") }
+                    TextButton(onClick = { nm = m.name; editName = false }) { Text("Cancel") }
+                }
+            } else Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(m.name, fontWeight = FontWeight.SemiBold, fontSize = 16.sp, modifier = Modifier.weight(1f))
+                TextButton(onClick = { editName = true }) { Text("✎ Name", fontSize = 13.sp) }
                 Text(
                     if (!m.active) "Inactive" else m.role.ifEmpty { "—" },
                     fontSize = 12.sp, color = if (!m.active || m.role == "pending") Bad else Muted
