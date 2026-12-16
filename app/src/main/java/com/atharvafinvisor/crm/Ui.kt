@@ -246,6 +246,19 @@ private fun HomeScreen(vm: AppViewModel) {
         )
         TodayStats(vm)
         AttendanceBar(vm)
+        if (!vm.canDeleteRecs) {
+            Card(
+                Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
+                colors = CardDefaults.cardColors(containerColor = Color(0xFFFFF4E0))
+            ) {
+                Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("🎙 Recording Drive mein save hone ke baad phone se apne aap delete ho, iske liye \"Media management\" Allow karein",
+                        Modifier.weight(1f), fontSize = 13.sp)
+                    Spacer(Modifier.width(8.dp))
+                    Button(onClick = { CallHelper.openMediaManagementSetting(ctx) }) { Text("Allow") }
+                }
+            }
+        }
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically

@@ -413,6 +413,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Called when the app comes back to the front, e.g. after a call ends. */
     fun onResume(ctx: Context) {
+        canDeleteRecs = CallHelper.canDeleteSilently(ctx)
+        flushPhoneDeletes()
         if (waHold) {
             waHold = false
             val from = waHoldNextFrom
@@ -467,6 +469,35 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    // ---------- phone copy of recordings: deleted once safely saved to Drive ----------
+    /** Recordings already in Drive whose phone copy still has to be removed. */
+    private val toDeleteOnPhone = mutableListOf<Uri>()
+    /** System delete request for MainActivity to launch (no prompt when "Media management" is allowed). */
+    var deleteRequest by mutableStateOf<android.content.IntentSender?>(null)
+    var canDeleteRecs by mutableStateOf(true)
+
+    private fun deletePhoneCopy(uri: Uri) {
+        synchronized(toDeleteOnPhone) { if (uri !in toDeleteOnPhone) toDeleteOnPhone.add(uri) }
+        flushPhoneDeletes()
+    }
+
+    fun flushPhoneDeletes() {
+        if (deleteRequest != null) return
+        val list = synchronized(toDeleteOnPhone) { toDeleteOnPhone.toList() }
+        if (list.isEmpty()) return
+        val ctx = getApplication<Application>()
+        val req = try { CallHelper.deleteRecordings(ctx, list) } catch (_: Exception) { null }
+        if (req == null) synchronized(toDeleteOnPhone) { toDeleteOnPhone.removeAll(list) }
+        else deleteRequest = req
+    }
+
+    /** Called by MainActivity once the system delete request finishes. */
+    fun onDeleteResult(ok: Boolean) {
+        deleteRequest = null
+        synchronized(toDeleteOnPhone) { toDeleteOnPhone.clear() }
+        if (!ok) message = "Recording Drive mein save hai; phone se delete karne ke liye Allow dabayein"
+    }
+
     // Recording uploads started automatically when a call ends, by lead id — saveCall waits for these instead of uploading again.
     private val pendingRec = mutableMapOf<String, kotlinx.coroutines.Deferred<String?>>()
 
@@ -487,6 +518,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             try {
                 val (fname, ext) = recFileName(leadId, r.name, at)
                 val url = uploadToDrive(r.uri, fname, ext, leadId)
+                deletePhoneCopy(r.uri)
                 db.collection("calllog").document(C.today() + "__" + u).set(
                     hashMapOf("date" to C.today(), "agent" to u,
                         "recs" to FieldValue.arrayUnion(hashMapOf("at" to at, "lead" to leadId, "name" to fname, "url" to url))),
@@ -606,6 +638,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     try {
                         val url = uploadToDrive(Uri.parse(o.recordingUri), fname, ext, lead.id)
                         rec = mapOf("url" to url, "name" to fname, "src" to "drive")
+                        deletePhoneCopy(Uri.parse(o.recordingUri))
                     } catch (e: Exception) {
                         message = "Recording upload to Drive failed (${e.localizedMessage}) — call saved without recording"
                     }
@@ -615,6 +648,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                             .child("recordings/$u/${lead.id}_$at.$ext")
                         ref.putFile(Uri.parse(o.recordingUri)).await()
                         rec = mapOf("url" to ref.downloadUrl.await().toString(), "name" to (o.recordingName ?: ""))
+                        deletePhoneCopy(Uri.parse(o.recordingUri))
                     } catch (e: Exception) {
                         message = "Recording upload is not set up yet — call saved without recording"
                     }

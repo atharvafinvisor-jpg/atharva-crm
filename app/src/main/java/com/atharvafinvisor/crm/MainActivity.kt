@@ -20,6 +20,15 @@ class MainActivity : ComponentActivity() {
                 if (admin) window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
                 else window.setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE)
             }
+            val delLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
+                androidx.activity.result.contract.ActivityResultContracts.StartIntentSenderForResult()
+            ) { r -> vm.onDeleteResult(r.resultCode == RESULT_OK) }
+            val req = vm.deleteRequest
+            androidx.compose.runtime.LaunchedEffect(req) {
+                if (req != null) try {
+                    delLauncher.launch(androidx.activity.result.IntentSenderRequest.Builder(req).build())
+                } catch (_: Exception) { vm.onDeleteResult(false) }
+            }
             CrmTheme { AppRoot(vm) }
         }
     }

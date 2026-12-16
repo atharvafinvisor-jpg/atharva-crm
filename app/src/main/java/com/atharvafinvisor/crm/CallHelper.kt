@@ -26,12 +26,47 @@ object CallHelper {
         if (Build.VERSION.SDK_INT >= 33) Manifest.permission.READ_MEDIA_AUDIO
         else Manifest.permission.READ_EXTERNAL_STORAGE
 
-    fun neededPermissions(): Array<String> = arrayOf(
+    fun neededPermissions(): Array<String> = listOfNotNull(
         Manifest.permission.CALL_PHONE,
         Manifest.permission.READ_CALL_LOG,
         Manifest.permission.WRITE_CALL_LOG,
-        audioPermission()
-    )
+        audioPermission(),
+        if (Build.VERSION.SDK_INT <= 29) Manifest.permission.WRITE_EXTERNAL_STORAGE else null
+    ).toTypedArray()
+
+    /** Android 12+: has the telecaller allowed "Media management", so recordings can be deleted without a prompt? */
+    fun canDeleteSilently(ctx: Context): Boolean =
+        if (Build.VERSION.SDK_INT >= 31) MediaStore.canManageMedia(ctx) else true
+
+    fun openMediaManagementSetting(ctx: Context) {
+        if (Build.VERSION.SDK_INT < 31) return
+        try {
+            ctx.startActivity(Intent(android.provider.Settings.ACTION_REQUEST_MANAGE_MEDIA, Uri.parse("package:" + ctx.packageName)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        } catch (_: Exception) {
+            ctx.startActivity(Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + ctx.packageName)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        }
+    }
+
+    /**
+     * Deletes the phone's copy of recordings. Returns null when done directly; otherwise returns the
+     * system request the activity must launch (with "Media management" allowed it completes without a prompt).
+     */
+    fun deleteRecordings(ctx: Context, uris: List<Uri>): android.content.IntentSender? {
+        if (uris.isEmpty()) return null
+        if (Build.VERSION.SDK_INT >= 30) {
+            return MediaStore.createDeleteRequest(ctx.contentResolver, uris).intentSender
+        }
+        var ask: android.content.IntentSender? = null
+        for (u in uris) {
+            try {
+                ctx.contentResolver.delete(u, null, null)
+            } catch (e: SecurityException) {
+                if (Build.VERSION.SDK_INT == 29 && e is android.app.RecoverableSecurityException && ask == null)
+                    ask = e.userAction.actionIntent.intentSender
+            } catch (_: Exception) { }
+        }
+        return ask
+    }
 
     fun startCall(ctx: Context, leadId: String, mobile: String) {
         ctx.getSharedPreferences(PREF, Context.MODE_PRIVATE).edit()
