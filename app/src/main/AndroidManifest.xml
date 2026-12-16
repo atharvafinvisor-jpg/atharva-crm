@@ -12,6 +12,11 @@
     <uses-permission
         android:name="android.permission.READ_EXTERNAL_STORAGE"
         android:maxSdkVersion="32" />
+    <uses-permission
+        android:name="android.permission.WRITE_EXTERNAL_STORAGE"
+        android:maxSdkVersion="29" />
+    <!-- Android 12+: lets the app delete the phone's copy of a call recording (after it is saved to Drive) without asking every time. -->
+    <uses-permission android:name="android.permission.MANAGE_MEDIA" />
 
     <uses-feature android:name="android.hardware.telephony" android:required="false" />
 
@@ -24,6 +29,7 @@
 
     <application
         android:allowBackup="false"
+        android:requestLegacyExternalStorage="true"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:label="@string/app_name"
