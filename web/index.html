@@ -448,7 +448,7 @@ V.team={shell:()=>`<div class="vh"><div><h2>Team</h2><div class="mut">Telecaller
   if(isAdmin()&&!V.codesBusy){const miss=S.team.filter(m=>!m.empCode).sort((a,b)=>(a.createdAt||0)-(b.createdAt||0));if(miss.length){V.codesBusy=1;(async()=>{for(const m of miss){try{await S.db.doc('users/'+m.id).update({empCode:nextCode()});m.empCode=nextCode.last}catch(_){}}V.codesBusy=0})()}}
   const ta=$('#tadd');if(ta){ta.hidden=!isAdmin();$('#tab').onclick=addMember}
  }};
-const OFFICES=[['Indore office','Ground Floor, PU4 Commercial, 296, Behind C21 Mall, Vijay Nagar, Indore, MP 452010'],['Shahdol office','Ward No 23, Navalpur House, Shahdol, MP 484001']];
+const OFFICES=[['Indore office','Ground Floor, PU4 Commercial, 296, Behind C21 Mall, Vijay Nagar, Indore, MP 452010'],['Shahdol office','Ward No 23, Navalpur House, Shahdol, MP 484001'],['Jhabua office','Jhabua, MP'],['Rewa office','Rewa, MP'],['Satna office','Satna, MP'],['Katni office','Katni, MP'],['Jodhpur office','Jodhpur, Rajasthan'],['Pathsala office','Pathsala, Assam'],['Sehore office','Sehore, MP'],['Bhopal office','Bhopal, MP'],['Jabalpur office','Jabalpur, MP'],['Sendhawa office','Sendhawa, MP'],['Raipur office','Raipur, Chhattisgarh']];
 function nextCode(){const n=Math.max(0,...S.team.map(m=>parseInt(String(m.empCode||'').replace(/\D/g,''))||0),nextCode.n||0)+1;nextCode.n=n;nextCode.last='ATF'+String(n).padStart(3,'0');return nextCode.last}
 async function addMember(){
   const n=$('#tan').value.trim(),m=normMob($('#tam').value),e=$('#tae').value.trim().toLowerCase(),r=$('#tar').value,b=$('#tab');
