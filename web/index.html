@@ -154,7 +154,7 @@ const DISPS=[['Interested','Interested',1,'Interested',1],['Call Back','Call bac
 const DL=Object.fromEntries(DISPS.map(d=>[d[0],d]));
 const BANKS=['HDFC','ICICI','Axis','Kotak','IDFC First','Bajaj Finserv','Tata Capital','Aditya Birla','L&T Finance','Godrej Capital','Poonawalla','Piramal','Central Bank of India','IndusInd','LIC HFL','Chola','Aadhar HFL','AU SFB','SMFG India Credit','Other'];
 const ADMIN_EMAIL='atharvafinvisor@gmail.com';
-const ROLES=['Admin','Team Leader','Telecaller','Sub-DSA','pending'];
+const ROLES=['Admin','Team Leader','Telecaller','Sub-DSA','Partner','Referral','pending'];
 
 const S={wa:[],waTab:'yes',db:null,assets:null,owner:false,leads:[],logs:[],team:[],me:null,loaded:{leads:0,logs:0,team:0},view:'dashboard',range:'today',sel:new Set(),f:{q:'',stage:'',prod:'',agent:'',limit:100},q:{tab:'fu',agent:''},fu:{agent:'',tab:'due'},pp:{stage:'Login'},open:null,cf:{}};
 
@@ -422,7 +422,7 @@ V.attendance={shell:()=>`<div class="vh"><div><h2>Attendance</h2><div class="mut
  }};
 V.team={shell:()=>`<div class="vh"><div><h2>Team</h2><div class="mut">Telecallers, team leaders and sub-DSAs. Only the Admin can allot data, change settings and see everyone's reports.</div></div></div>
   <div class="card" style="margin-bottom:12px" id="tadd" hidden><h3>Add a new telecaller</h3><p class="mut" style="margin:6px 0 10px">Enter their details. They get an email to set their own password, then log in to the app with that email.</p>
-   <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center"><input id="tan" placeholder="Full name" style="flex:1 1 160px"><input id="tam" placeholder="Mobile" inputmode="numeric" style="flex:1 1 130px"><input id="tae" type="email" placeholder="Email (full, e.g. name@gmail.com)" style="flex:2 1 220px"><select id="tar" style="flex:0 1 140px"><option>Telecaller</option><option>Sub-DSA</option></select><button class="btn" id="tab">Add telecaller</button></div></div>
+   <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center"><input id="tan" placeholder="Full name" style="flex:1 1 160px"><input id="tam" placeholder="Mobile" inputmode="numeric" style="flex:1 1 130px"><input id="tae" type="email" placeholder="Email (full, e.g. name@gmail.com)" style="flex:2 1 220px"><select id="tar" style="flex:0 1 140px"><option>Telecaller</option><option>Sub-DSA</option><option>Partner</option><option>Referral</option></select><button class="btn" id="tab">Add telecaller</button></div></div>
   <div class="card" style="margin-bottom:12px"><h3>Or: they register themselves</h3><p class="mut" style="margin:6px 0 0">A telecaller can also tap "Register" in the Android app. They appear here as <b>pending</b> — set their role to "Telecaller" and they start getting leads.</p></div>
   <div class="card" style="padding:6px 10px" id="tlst"></div>`,
  body(){const t=today(),C=calls().filter(c=>c.date===t);
