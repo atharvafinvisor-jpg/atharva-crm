@@ -161,13 +161,13 @@ const S={wa:[],waTab:'yes',db:null,assets:null,owner:false,leads:[],logs:[],team
 const member=id=>S.team.find(m=>m.id===id);
 const mname=id=>member(id)?.name||(id?'—':'Unassigned');
 const meM=()=>member(S.me);
-const isAdmin=()=>S.owner||(meM()?.active!==false&&['Admin'].includes(meM()?.role));
+const isAdmin=()=>S.owner||(meM()?.active!==false&&['Admin','Founder'].includes(meM()?.role));
 const isSub=()=>!S.owner&&meM()?.active!==false&&meM()?.role==='Sub-DSA';
 const isMgr=()=>isAdmin()||isSub();
 const teamIds=()=>[S.me,...(S.allTeam||S.team).filter(m=>m.tl===S.me&&m.id!==S.me&&m.active!==false).map(m=>m.id)];
 const showMob=m=>isAdmin()?String(m||''):(String(m||'').slice(0,2)+'xxxxxx'+String(m||'').slice(-2));
-const approved=()=>S.owner||(meM()?.active!==false&&['Admin','Team Leader','Telecaller','Sub-DSA'].includes(meM()?.role));
-const callers=()=>S.team.filter(m=>m.active!==false&&['Telecaller','Team Leader','Sub-DSA','Admin'].includes(m.role));
+const approved=()=>S.owner||(meM()?.active!==false&&['Admin','Team Leader','Telecaller','Sub-DSA','Founder','Operation Head','RSM','ASM'].includes(meM()?.role));
+const callers=()=>S.team.filter(m=>m.active!==false&&['Telecaller','Team Leader','Sub-DSA','Admin','Founder','Operation Head','RSM','ASM'].includes(m.role));
 const opts=(arr,sel,blank)=>(blank!=null?`<option value="">${esc(blank)}</option>`:'')+arr.map(a=>{const[v,l]=Array.isArray(a)?a:[a,a];return`<option value="${esc(v)}"${v===sel?' selected':''}>${esc(l)}</option>`}).join('');
 const mopts=(sel,blank)=>opts(S.team.filter(m=>m.active!==false).map(m=>[m.id,m.name+' ('+m.role+')']),sel,blank);
 const calls=()=>S.logs.flatMap(l=>(l.entries||[]).map(e=>({...e,agent:l.agent,date:l.date})));
