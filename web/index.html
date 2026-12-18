@@ -445,7 +445,7 @@ V.team={shell:()=>`<div class="vh"><div><h2>Team</h2><div class="mut">Telecaller
       try{await S.db.doc('users/'+m.id).update({payoutSlab:v});closeModal();toast('Payout slab updated ✓')}catch(e){toast('Not saved: '+(e.message||e.code))}}});
   document.querySelectorAll('[data-role]').forEach(s=>s.onchange=()=>{const m=member(s.dataset.role),u={role:s.value};if(s.value!=='pending'&&!m.empCode)u.empCode=nextCode();save(s.dataset.role,u)});
   document.querySelectorAll('[data-off]').forEach(s=>s.onchange=()=>save(s.dataset.off,{office:s.value}));
-  if(isAdmin()&&!V.codesDone){V.codesDone=1;const miss=S.team.filter(m=>m.role&&m.role!=='pending'&&!m.empCode).sort((a,b)=>(a.createdAt||0)-(b.createdAt||0));(async()=>{for(const m of miss){try{await S.db.doc('users/'+m.id).update({empCode:nextCode()});m.empCode=nextCode.last}catch(_){}}})()}
+  if(isAdmin()&&!V.codesBusy){const miss=S.team.filter(m=>!m.empCode).sort((a,b)=>(a.createdAt||0)-(b.createdAt||0));if(miss.length){V.codesBusy=1;(async()=>{for(const m of miss){try{await S.db.doc('users/'+m.id).update({empCode:nextCode()});m.empCode=nextCode.last}catch(_){}}V.codesBusy=0})()}}
   const ta=$('#tadd');if(ta){ta.hidden=!isAdmin();$('#tab').onclick=addMember}
  }};
 const OFFICES=[['Indore office','Ground Floor, PU4 Commercial, 296, Behind C21 Mall, Vijay Nagar, Indore, MP 452010'],['Shahdol office','Ward No 23, Navalpur House, Shahdol, MP 484001']];
