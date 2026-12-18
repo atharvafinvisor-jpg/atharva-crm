@@ -65,6 +65,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -76,18 +80,24 @@ import kotlinx.coroutines.delay
 import java.util.Calendar
 import java.util.Locale
 
-private val Ink = Color(0xFF111214)
-private val Accent = Color(0xFFFF4F00)
-private val Alu = Color(0xFFE9EAEC)
-private val Ok = Color(0xFF137A3E)
-private val Bad = Color(0xFFB42318)
-private val Muted = Color(0xFF5D626B)
+private val Ink = Color(0xFF1C1B2E)
+private val Purple = Color(0xFF5B2EE0)
+private val PurpleDark = Color(0xFF3A1A9E)
+private val Pink = Color(0xFFE4277A)
+private val Accent = Purple
+private val Alu = Color(0xFFF3F1FA)
+private val Ok = Color(0xFF138A4A)
+private val Bad = Color(0xFFD12B3A)
+private val Muted = Color(0xFF6B6880)
+private val Amber = Color(0xFFF08A00)
+private val HeaderBrush = Brush.horizontalGradient(listOf(PurpleDark, Purple, Color(0xFF8A3FE0)))
+private val FabBrush = Brush.linearGradient(listOf(Pink, Purple))
 
 @Composable
 fun CrmTheme(content: @Composable () -> Unit) {
     MaterialTheme(
         colorScheme = lightColorScheme(
-            primary = Accent, onPrimary = Color.White, secondary = Ink,
+            primary = Purple, onPrimary = Color.White, secondary = Pink,
             background = Alu, surface = Color.White
         ),
         content = content
@@ -228,21 +238,21 @@ private fun HomeScreen(vm: AppViewModel) {
                 Column {
                     Text("Atharva CRM", fontWeight = FontWeight.Bold)
                     Text(
-                        "${vm.name} · ${vm.role.ifEmpty { "Admin" }} · My profile ›", fontSize = 12.sp, color = Color(0xFFB9BEC6),
+                        "${vm.name} · ${vm.role.ifEmpty { "Admin" }} · My profile ›", fontSize = 12.sp, color = Color(0xFFD9CCFF),
                         modifier = Modifier.clickable { vm.showProfile = true }
                     )
                 }
             },
             actions = {
-                if (vm.isAdmin) TextButton(onClick = { vm.openTeam() }) { Text("Team", color = Color.White) }
                 if (vm.isAdmin && BuildConfig.WEB_URL.isNotEmpty()) {
                     TextButton(onClick = {
                         vm.showAdminWeb = true
                     }) { Text("Admin", color = Color.White) }
                 }
-                TextButton(onClick = { vm.logout() }) { Text("Log out", color = Color(0xFFB9BEC6)) }
+                TextButton(onClick = { vm.logout() }) { Text("Log out", color = Color(0xFFD9CCFF)) }
             },
-            colors = TopAppBarDefaults.topAppBarColors(containerColor = Ink, titleContentColor = Color.White)
+            modifier = Modifier.background(HeaderBrush),
+            colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent, titleContentColor = Color.White)
         )
         TodayStats(vm)
         AttendanceBar(vm)
@@ -267,17 +277,15 @@ private fun HomeScreen(vm: AppViewModel) {
             Spacer(Modifier.width(8.dp))
             Text("Auto-dial", fontWeight = FontWeight.Medium)
             Spacer(Modifier.weight(1f))
-            Button(onClick = {
-                val n = vm.nextInQueue(null)
-                if (n == null) vm.message = "No leads left to call" else vm.call(ctx, n)
-            }) { Text("Next call ▶") }
+            Text("Next call: button below ↓", fontSize = 12.sp, color = Muted)
         }
-        ScrollableTabRow(selectedTabIndex = tab, containerColor = Alu, edgePadding = 8.dp) {
+        ScrollableTabRow(selectedTabIndex = tab, containerColor = Color.White, contentColor = Purple, edgePadding = 8.dp) {
             lists.forEachIndexed { i, (label, l) ->
                 Tab(selected = tab == i, onClick = { tab = i }, text = { Text("$label ${l.size}") })
             }
         }
         val list = lists[tab].second
+        Box(Modifier.weight(1f)) {
         if (!vm.leadsLoaded) Loading("Loading leads…")
         else if (list.isEmpty()) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -291,6 +299,49 @@ private fun HomeScreen(vm: AppViewModel) {
                 items(list, key = { it.id }) { l -> LeadCard(l, vm.canSeeNumber(l)) { vm.openLeadId = l.id; vm.outcome = null } }
             }
         }
+        }
+        BottomNav(vm, onFollowUps = { tab = 0 }, onNext = {
+            val n = vm.nextInQueue(null)
+            if (n == null) vm.message = "No leads left to call" else vm.call(ctx, n)
+        })
+    }
+}
+
+@Composable
+private fun BottomNav(vm: AppViewModel, onFollowUps: () -> Unit, onNext: () -> Unit) {
+    Box(Modifier.fillMaxWidth().height(84.dp)) {
+        Row(
+            Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(64.dp)
+                .background(HeaderBrush, RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp)),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            NavItem("🏠", "Home", Modifier.weight(1f), selected = true) { }
+            NavItem("🗓", "Attendance", Modifier.weight(1f)) { vm.showAttendance = true }
+            Spacer(Modifier.weight(1f))
+            NavItem("👤", "Profile", Modifier.weight(1f)) { vm.showProfile = true }
+            if (vm.isAdmin) NavItem("👥", "Team", Modifier.weight(1f)) { vm.openTeam() }
+            else NavItem("⏰", "Follow-up", Modifier.weight(1f)) { onFollowUps() }
+        }
+        Column(Modifier.align(Alignment.TopCenter), horizontalAlignment = Alignment.CenterHorizontally) {
+            Box(
+                Modifier.size(62.dp).background(Color.White, CircleShape).padding(4.dp)
+                    .background(FabBrush, CircleShape).clip(CircleShape).clickable { onNext() },
+                contentAlignment = Alignment.Center
+            ) { Text("📞", fontSize = 24.sp) }
+            Text("Next call", fontSize = 11.sp, color = Color.White, fontWeight = FontWeight.SemiBold)
+        }
+    }
+}
+
+@Composable
+private fun NavItem(icon: String, label: String, modifier: Modifier, selected: Boolean = false, onClick: () -> Unit) {
+    Column(
+        modifier.fillMaxSize().clickable { onClick() }.padding(top = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Text(icon, fontSize = 18.sp)
+        Text(label, fontSize = 11.sp, color = if (selected) Color.White else Color(0xFFD9CCFF),
+            fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal)
     }
 }
 
@@ -312,8 +363,9 @@ private fun AttendanceBar(vm: AppViewModel) {
     OutlinedButton(
         onClick = { vm.showAttendance = true },
         modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
-        shape = RoundedCornerShape(10.dp)
-    ) { Text(label, color = if (inE == null) Bad else Ink) }
+        shape = RoundedCornerShape(14.dp),
+        colors = ButtonDefaults.outlinedButtonColors(containerColor = Color.White)
+    ) { Text("🗓  " + label, color = if (inE == null) Bad else Ink) }
 }
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
@@ -344,7 +396,8 @@ private fun AttendanceScreen(vm: AppViewModel) {
         TopAppBar(
             title = { Text("Attendance", fontWeight = FontWeight.Bold) },
             navigationIcon = { TextButton(onClick = { vm.showAttendance = false }) { Text("←", color = Color.White, fontSize = 20.sp) } },
-            colors = TopAppBarDefaults.topAppBarColors(containerColor = Ink, titleContentColor = Color.White)
+            modifier = Modifier.background(HeaderBrush),
+            colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent, titleContentColor = Color.White)
         )
         LazyColumn(contentPadding = PaddingValues(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             item {
@@ -384,7 +437,7 @@ private fun AttendanceScreen(vm: AppViewModel) {
                         }
                         Text("Stand inside the office and tap to save its exact location:", fontSize = 12.sp, color = Muted)
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            listOf("Indore office", "Shahdol office").forEach { n ->
+                            listOf("Indore office", "Shahdol office", "Jhabua office", "Rewa office", "Satna office", "Katni office", "Jodhpur office", "Pathsala office", "Sehore office", "Bhopal office", "Jabalpur office", "Sendhawa office", "Raipur office").forEach { n ->
                                 OutlinedButton(onClick = { withLocation { vm.setOfficeHere(ctx, n) } }, enabled = !vm.attBusy) {
                                     Text("Set $n here")
                                 }
@@ -429,7 +482,8 @@ private fun ProfileScreen(vm: AppViewModel) {
         TopAppBar(
             title = { Text("My profile", fontWeight = FontWeight.Bold) },
             navigationIcon = { TextButton(onClick = { vm.showProfile = false }) { Text("←", color = Color.White, fontSize = 20.sp) } },
-            colors = TopAppBarDefaults.topAppBarColors(containerColor = Ink, titleContentColor = Color.White)
+            modifier = Modifier.background(HeaderBrush),
+            colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent, titleContentColor = Color.White)
         )
         Column(
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
@@ -573,7 +627,8 @@ private fun AdminWebScreen(vm: AppViewModel) {
             title = { Text("Admin", fontWeight = FontWeight.Bold) },
             navigationIcon = { TextButton(onClick = { vm.showAdminWeb = false }) { Text("←", color = Color.White, fontSize = 20.sp) } },
             actions = { TextButton(onClick = { web?.reload() }) { Text("Reload", color = Color.White) } },
-            colors = TopAppBarDefaults.topAppBarColors(containerColor = Ink, titleContentColor = Color.White)
+            modifier = Modifier.background(HeaderBrush),
+            colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent, titleContentColor = Color.White)
         )
         androidx.compose.ui.viewinterop.AndroidView(
             factory = { c ->
@@ -640,7 +695,8 @@ private fun TeamScreen(vm: AppViewModel) {
                     Text(if (vm.countsLoading) "Loading…" else "Refresh", color = Color.White)
                 }
             },
-            colors = TopAppBarDefaults.topAppBarColors(containerColor = Ink, titleContentColor = Color.White)
+            modifier = Modifier.background(HeaderBrush),
+            colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent, titleContentColor = Color.White)
         )
         Column(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 10.dp)
             .background(Color.White, RoundedCornerShape(12.dp)).padding(horizontal = 12.dp, vertical = 4.dp)) {
@@ -754,57 +810,107 @@ private fun TodayStats(vm: AppViewModel) {
     val c = vm.todayCalls
     val conn = c.count { it["conn"] == true }
     val intr = c.count { it["disp"] == "Interested" || it["int"] == "yes" }
-    Row(
-        Modifier.fillMaxWidth().padding(12.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    val fu = vm.dueFollowUps().size
+    fun pct(a: Int, b: Int) = if (b == 0) 0f else (a.toFloat() / b).coerceIn(0f, 1f)
+    Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Stat("Today's Calls", c.size.toString(), "$conn connected", pct(conn, c.size), Ok, "📞", Modifier.weight(1f))
+            Stat("Follow-ups", fu.toString(), if (fu == 0) "All done ✓" else "$fu pending", if (fu == 0) 1f else 0f, Pink, "⏰", Modifier.weight(1f))
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Stat("Connected", conn.toString(), "${(pct(conn, c.size) * 100).toInt()}% connect rate", pct(conn, c.size), Purple, "✅", Modifier.weight(1f))
+            Stat("Interested", intr.toString(), "${(pct(intr, conn) * 100).toInt()}% of connected", pct(intr, conn), Amber, "⭐", Modifier.weight(1f))
+        }
+    }
+}
+
+@Composable
+private fun Stat(label: String, value: String, sub: String, progress: Float, color: Color, icon: String, modifier: Modifier) {
+    Card(
+        modifier, shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = Color.White),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
     ) {
-        Stat("Calls today", c.size.toString(), Modifier.weight(1f))
-        Stat("Connected", conn.toString(), Modifier.weight(1f))
-        Stat("Interested", intr.toString(), Modifier.weight(1f))
-        Stat("Follow-up", vm.dueFollowUps().size.toString(), Modifier.weight(1f), hot = true)
+        Column(Modifier.padding(12.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(value, fontSize = 24.sp, fontWeight = FontWeight.Bold, color = Ink, modifier = Modifier.weight(1f))
+                Box(
+                    Modifier.size(32.dp).background(color.copy(alpha = 0.13f), RoundedCornerShape(10.dp)),
+                    contentAlignment = Alignment.Center
+                ) { Text(icon, fontSize = 15.sp) }
+            }
+            Text(label, fontSize = 12.sp, color = Muted)
+            Spacer(Modifier.height(6.dp))
+            Text(sub, fontSize = 11.sp, color = color, fontWeight = FontWeight.Medium)
+            Spacer(Modifier.height(6.dp))
+            LinearProgressIndicator(
+                progress = { progress },
+                modifier = Modifier.fillMaxWidth().height(5.dp).clip(RoundedCornerShape(3.dp)),
+                color = color, trackColor = color.copy(alpha = 0.15f)
+            )
+        }
     }
 }
 
 @Composable
 private fun Stat(label: String, value: String, modifier: Modifier, hot: Boolean = false) {
     Card(
-        modifier, shape = RoundedCornerShape(12.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White)
+        modifier, shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = Color.White),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
     ) {
         Column(Modifier.padding(10.dp)) {
             Text(label, fontSize = 11.sp, color = Muted)
-            Text(value, fontSize = 22.sp, fontWeight = FontWeight.SemiBold, color = if (hot) Accent else Ink)
+            Text(value, fontSize = 22.sp, fontWeight = FontWeight.Bold, color = if (hot) Pink else Ink)
         }
     }
 }
 
 @Composable
+private fun Chip(text: String, fg: Color, bg: Color) {
+    Text(
+        text, fontSize = 11.sp, color = fg, fontWeight = FontWeight.Medium,
+        modifier = Modifier.background(bg, RoundedCornerShape(8.dp)).padding(horizontal = 8.dp, vertical = 3.dp)
+    )
+}
+
+@Composable
 private fun LeadCard(l: Lead, showNumber: Boolean, onClick: () -> Unit) {
     val overdue = l.nextFU.isNotEmpty() && l.nextFU < C.today() && !l.isClosed
+    val initials = l.name.split(" ").filter { it.isNotBlank() }.take(2)
+        .map { it.first().uppercaseChar() }.joinToString("").ifEmpty { "?" }
     Card(
-        Modifier.fillMaxWidth().clickable { onClick() }, shape = RoundedCornerShape(12.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White)
+        Modifier.fillMaxWidth().clickable { onClick() }, shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = Color.White),
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
     ) {
-        Column(Modifier.padding(14.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(l.name.ifEmpty { "No name" }, fontWeight = FontWeight.SemiBold, fontSize = 16.sp, modifier = Modifier.weight(1f))
-                Text(C.stageLabel(l.stage), fontSize = 12.sp, color = if (l.isClosed) Bad else Ink, fontWeight = FontWeight.Medium)
+        Row(Modifier.padding(12.dp), verticalAlignment = Alignment.Top) {
+            Box(Modifier.size(42.dp).background(FabBrush, CircleShape), contentAlignment = Alignment.Center) {
+                Text(initials, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp)
             }
-            Text("${if (showNumber) l.mobile else l.maskedMobile} · ${l.city}${if (l.product.isNotEmpty()) " · " + l.product.substringBefore(" - ") else ""}", color = Muted, fontSize = 13.sp)
-            if (l.waAns.isNotEmpty()) Text(
-                (if (l.waAns == "yes") "✅ WhatsApp: Interested" else "❌ WhatsApp: Not interested") + " · " + C.timeOf(l.waAt),
-                fontSize = 13.sp, color = if (l.waAns == "yes") Ok else Bad, fontWeight = FontWeight.Medium
-            )
-            if (l.lastDisp.isNotEmpty() || l.nextFU.isNotEmpty()) {
-                Spacer(Modifier.height(4.dp))
-                Row {
-                    if (l.lastDisp.isNotEmpty()) Text((C.disp(l.lastDisp)?.label ?: l.lastDisp) + "  ", fontSize = 13.sp)
-                    if (l.nextFU.isNotEmpty()) Text(
-                        "Follow-up: ${C.shortDate(l.nextFU)} ${l.fuTime}", fontSize = 13.sp,
-                        color = if (overdue) Bad else Ink, fontWeight = if (overdue) FontWeight.Bold else FontWeight.Normal
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(l.name.ifEmpty { "No name" }, fontWeight = FontWeight.SemiBold, fontSize = 16.sp, color = Ink)
+                Text(
+                    "📞 ${if (showNumber) l.mobile else l.maskedMobile}${if (l.city.isNotEmpty()) " · " + l.city else ""}",
+                    color = Muted, fontSize = 13.sp
+                )
+                Spacer(Modifier.height(6.dp))
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    if (l.product.isNotEmpty()) Chip(l.product.substringBefore(" - "), Purple, Purple.copy(alpha = 0.10f))
+                    Chip(C.stageLabel(l.stage), if (l.isClosed) Bad else Ok, (if (l.isClosed) Bad else Ok).copy(alpha = 0.10f))
+                    if (l.lastDisp.isNotEmpty()) Chip(C.disp(l.lastDisp)?.label ?: l.lastDisp, Ink, Color(0xFFEDEBF3))
+                    if (l.waAns.isNotEmpty()) Chip(
+                        (if (l.waAns == "yes") "✅ WhatsApp: Interested" else "❌ WhatsApp: Not interested") + " · " + C.timeOf(l.waAt),
+                        if (l.waAns == "yes") Ok else Bad, (if (l.waAns == "yes") Ok else Bad).copy(alpha = 0.10f)
+                    )
+                    if (l.nextFU.isNotEmpty()) Chip(
+                        "⏰ ${C.shortDate(l.nextFU)} ${l.fuTime}".trim(),
+                        if (overdue) Bad else Amber, (if (overdue) Bad else Amber).copy(alpha = 0.12f)
                     )
                 }
             }
+            Text("›", fontSize = 22.sp, color = Muted)
         }
     }
 }
@@ -818,7 +924,8 @@ private fun LeadScreen(vm: AppViewModel, l: Lead) {
         TopAppBar(
             title = { Text(l.name.ifEmpty { "Lead" }, fontWeight = FontWeight.Bold) },
             navigationIcon = { TextButton(onClick = { vm.openLeadId = null; vm.outcome = null }) { Text("←", color = Color.White, fontSize = 20.sp) } },
-            colors = TopAppBarDefaults.topAppBarColors(containerColor = Ink, titleContentColor = Color.White)
+            modifier = Modifier.background(HeaderBrush),
+            colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent, titleContentColor = Color.White)
         )
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(14.dp)) {
             val see = vm.canSeeNumber(l)

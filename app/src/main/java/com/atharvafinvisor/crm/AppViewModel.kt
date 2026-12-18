@@ -240,7 +240,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 mapOf(
                     "name" to nm.trim(), "mobile" to mobile.filter { it.isDigit() }.takeLast(10),
                     "email" to cleanEmail(em), "role" to "pending",
-                    "active" to true, "createdAt" to System.currentTimeMillis()
+                    "active" to true, "createdAt" to System.currentTimeMillis(), "tl" to ""
                 )
             ).await()
             try { res.user?.sendEmailVerification()?.await() } catch (_: Exception) { }
