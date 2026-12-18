@@ -258,7 +258,7 @@ function bindRows(root){document.querySelectorAll(root+' tr[data-id]').forEach(t
 
 /* ---------- leads & allocation ---------- */
 V.leads={shell:()=>`<div class="vh"><div><h2>Leads & data allotment</h2><div class="mut" id="lsub"></div></div>
-  <div class="row">${isAdmin()?'<button class="btn k" id="imp">Import data</button><button class="btn" id="auto">Auto allot</button>':''}${isAdmin()?'<button class="btn" id="add">+ New lead</button>':''}${isAdmin()?'<button class="btn" id="csv">Copy CSV</button>':''}</div></div>
+  <div class="row">${isAdmin()?'<button class="btn k" id="imp">Import data</button><button class="btn" id="auto">Auto allot</button>':''}${isAdmin()?'<button class="btn" id="add">+ New lead</button>':''}${isAdmin()?'<button class="btn" id="csv">Copy CSV</button><button class="btn" id="cxl">Download calls (Excel)</button>':''}</div></div>
   <div class="row" style="margin-bottom:10px"><input id="lq" placeholder="Search by name / mobile / city" style="flex:2 1 220px" value="${esc(S.f.q)}">
   <select id="ls" style="flex:1 1 150px">${opts(STAGES,S.f.stage,'All stages')}</select>
   <select id="lp" style="flex:1 1 150px">${opts(PRODUCTS,S.f.prod,'All products')}</select>
@@ -279,6 +279,7 @@ V.leads={shell:()=>`<div class="vh"><div><h2>Leads & data allotment</h2><div cla
   if($('#la'))$('#la').onchange=e=>{S.f.agent=e.target.value;fl()};
   if($('#more'))$('#more').onclick=()=>{S.f.limit+=200;render(false)};
   if($('#add'))$('#add').onclick=()=>leadForm();
+  if($('#cxl'))$('#cxl').onclick=callsExcelDialog;
   if($('#csv'))$('#csv').onclick=()=>{const h=['Name','Mobile','City','Product','Amount','Source','Telecaller','Stage','Last Disposition','Next Follow-up','Bank','Login Amt','Approved Amt','Disbursed Amt'];
    const rows=list.map(l=>[l.name,l.mobile,l.city,l.product,l.amount,l.source,mname(l.assignedTo),l.stage,l.lastDisp,l.nextFU,l.bank,l.loginAmt,l.apprAmt,l.disbAmt].map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(','));
    navigator.clipboard.writeText([h.join(','),...rows].join('\n')).then(()=>toast(list.length+' leads copied — paste into Excel'),()=>toast('Could not copy'))};
@@ -425,7 +426,7 @@ V.team={shell:()=>`<div class="vh"><div><h2>Team</h2><div class="mut">Telecaller
   <div class="card" style="margin-bottom:12px"><h3>Or: they register themselves</h3><p class="mut" style="margin:6px 0 0">A telecaller can also tap "Register" in the Android app. They appear here as <b>pending</b> — set their role to "Telecaller" and they start getting leads.</p></div>
   <div class="card" style="padding:6px 10px" id="tlst"></div>`,
  body(){const t=today(),C=calls().filter(c=>c.date===t);
-  $('#tlst').innerHTML=S.team.length?`<div class="scroll"><table class="stack"><thead><tr><th>Code</th><th>Name</th><th>Role</th><th>Office</th><th>Mobile</th><th>Reports to</th><th class="r">Open leads</th><th class="r">Calls today</th><th>Status</th>${isAdmin()?'<th></th>':''}</tr></thead><tbody>${S.team.map(m=>`<tr><td class="num">${esc(m.empCode||'')}</td><td><b>${esc(m.name)}</b>${isAdmin()?` <button class="btn s" data-nmed="${esc(m.id)}" title="Edit name">✎</button>`:''}</td><td>${isAdmin()?`<select data-role="${esc(m.id)}" style="min-height:34px;padding:4px">${opts(ROLES,m.role)}</select>`:esc(m.role)}</td><td>${isAdmin()?`<select data-off="${esc(m.id)}" style="min-height:34px;padding:4px">${opts(OFFICES.map(o=>[o[0],o[0]]),m.office||'','—')}</select>`:esc(m.office||'')}</td><td class="num">${esc(m.mobile)}${isAdmin()?` <button class="btn s" data-mob="${esc(m.id)}" title="Edit mobile number">✎ Edit</button>`:''}</td><td>${isAdmin()&&m.id!==S.me?`<select data-tl="${esc(m.id)}" style="min-height:34px;padding:4px">${opts(S.team.filter(x=>x.id!==m.id&&x.active!==false&&['Team Leader','Sub-DSA','Admin'].includes(x.role)).map(x=>[x.id,x.name+' ('+x.role+')']),m.tl||'','—')}</select>`:esc(m.tl?mname(m.tl):'')}</td><td class="r num">${S.leads.filter(l=>l.assignedTo===m.id&&!CLOSED.includes(l.stage)).length}</td><td class="r num">${C.filter(c=>c.agent===m.id).length}</td><td>${m.active===false?'<span class="tag" style="color:var(--bad)">Inactive</span>':'<span class="tag" style="color:var(--ok)">Active</span>'}</td>${isAdmin()?`<td><button class="btn s" data-tog="${esc(m.id)}">${m.active===false?'Activate':'Deactivate'}</button></td>`:''}</tr>`).join('')}</tbody></table></div>`:'<div class="empty">No members yet</div>';
+  $('#tlst').innerHTML=S.team.length?`<div class="scroll"><table class="stack"><thead><tr><th>Code</th><th>Name</th><th>Role</th><th>Office</th><th>Mobile</th><th>Reports to</th><th class="r">Open leads</th><th class="r">Calls today</th><th>Status</th>${isAdmin()?'<th>Payout slab</th>':''}${isAdmin()?'<th></th>':''}</tr></thead><tbody>${S.team.map(m=>`<tr><td class="num">${esc(m.empCode||'')}</td><td><b>${esc(m.name)}</b>${isAdmin()?` <button class="btn s" data-nmed="${esc(m.id)}" title="Edit name">✎</button>`:''}</td><td>${isAdmin()?`<select data-role="${esc(m.id)}" style="min-height:34px;padding:4px">${opts(ROLES,m.role)}</select>`:esc(m.role)}</td><td>${isAdmin()?`<select data-off="${esc(m.id)}" style="min-height:34px;padding:4px">${opts(OFFICES.map(o=>[o[0],o[0]]),m.office||'','—')}</select>`:esc(m.office||'')}</td><td class="num">${esc(m.mobile)}${isAdmin()?` <button class="btn s" data-mob="${esc(m.id)}" title="Edit mobile number">✎ Edit</button>`:''}</td><td>${isAdmin()&&m.id!==S.me?`<select data-tl="${esc(m.id)}" style="min-height:34px;padding:4px">${opts(S.team.filter(x=>x.id!==m.id&&x.active!==false&&['Team Leader','Sub-DSA','Admin'].includes(x.role)).map(x=>[x.id,x.name+' ('+x.role+')']),m.tl||'','—')}</select>`:esc(m.tl?mname(m.tl):'')}</td><td class="r num">${S.leads.filter(l=>l.assignedTo===m.id&&!CLOSED.includes(l.stage)).length}</td><td class="r num">${C.filter(c=>c.agent===m.id).length}</td><td>${m.active===false?'<span class="tag" style="color:var(--bad)">Inactive</span>':'<span class="tag" style="color:var(--ok)">Active</span>'}</td>${isAdmin()?`<td>${m.payoutSlab?`<b>${esc(m.payoutSlab)}</b>`:'<span class="mut">—</span>'} <button class="btn s" data-pay="${esc(m.id)}" title="Edit payout slab">✎ Edit</button></td>`:''}${isAdmin()?`<td><button class="btn s" data-tog="${esc(m.id)}">${m.active===false?'Activate':'Deactivate'}</button></td>`:''}</tr>`).join('')}</tbody></table></div>`:'<div class="empty">No members yet</div>';
   const save=async(id,u)=>{try{await S.db.doc('users/'+id).update(u);toast('Team updated')}catch(e){toast('Not saved: '+(e.message||e.code))}};
   document.querySelectorAll('[data-tl]').forEach(s=>s.onchange=async()=>{const id=s.dataset.tl,m=member(id),old=(m&&m.tl)||'',nw=s.value;const FV=firebase.firestore.FieldValue;try{const b=S.db.batch();b.update(S.db.doc('users/'+id),{tl:nw});if(old&&old!==nw&&member(old))b.update(S.db.doc('users/'+old),{team:FV.arrayRemove(id)});if(nw)b.update(S.db.doc('users/'+nw),{team:FV.arrayUnion(id)});await b.commit();toast('Reports-to updated')}catch(e){toast('Not saved: '+(e.message||e.code))}});
   document.querySelectorAll('[data-tog]').forEach(b=>b.onclick=()=>{const m=member(b.dataset.tog);save(b.dataset.tog,{active:m.active===false})});
@@ -438,6 +439,10 @@ V.team={shell:()=>`<div class="vh"><div><h2>Team</h2><div class="mut">Telecaller
     $('#mbn').focus();$('#mbs').onclick=async()=>{const v=normMob($('#mbn').value);if(v.length!==10)return toast('Enter a 10-digit mobile number');
       if(S.team.some(x=>x.id!==m.id&&x.mobile===v))return toast('This number is already used by another team member');
       try{await S.db.doc('users/'+m.id).update({mobile:v});closeModal();toast('Mobile number updated ✓')}catch(e){toast('Not saved: '+(e.message||e.code))}}});
+  document.querySelectorAll('[data-pay]').forEach(bt=>bt.onclick=()=>{const m=member(bt.dataset.pay);if(!m)return;
+    modal(`<h3>Payout slab: ${esc(m.name)}</h3><p class="mut">Write the payout for this person, e.g. "PL 1.5% · BL 1% · HL 0.4%" or "₹500 per login". Leave blank to remove.</p><input id="pyv" maxlength="120" value="${esc(m.payoutSlab||'')}" placeholder="e.g. PL 1.5% · BL 1%"><div class="row" style="margin-top:12px;justify-content:flex-end"><button class="btn" data-mclose>Cancel</button><button class="btn p" id="pys">Save</button></div>`);
+    $('#pyv').focus();$('#pys').onclick=async()=>{const v=$('#pyv').value.trim().replace(/\s+/g,' ');
+      try{await S.db.doc('users/'+m.id).update({payoutSlab:v});closeModal();toast('Payout slab updated ✓')}catch(e){toast('Not saved: '+(e.message||e.code))}}});
   document.querySelectorAll('[data-role]').forEach(s=>s.onchange=()=>{const m=member(s.dataset.role),u={role:s.value};if(s.value!=='pending'&&!m.empCode)u.empCode=nextCode();save(s.dataset.role,u)});
   document.querySelectorAll('[data-off]').forEach(s=>s.onchange=()=>save(s.dataset.off,{office:s.value}));
   if(isAdmin()&&!V.codesDone){V.codesDone=1;const miss=S.team.filter(m=>m.role&&m.role!=='pending'&&!m.empCode).sort((a,b)=>(a.createdAt||0)-(b.createdAt||0));(async()=>{for(const m of miss){try{await S.db.doc('users/'+m.id).update({empCode:nextCode()});m.empCode=nextCode.last}catch(_){}}})()}
@@ -519,6 +524,37 @@ function openLead(id){S.open=id;S.cf={};const l=S.leads.find(x=>x.id===id);if(!l
   $('#csave').onclick=saveCall;$('#lsave').onclick=saveLead;
   if($('#ldel'))$('#ldel').onclick=()=>{modal(`<h2>Delete lead?</h2><p>${esc(l.name||l.mobile)} — this lead and its history will be deleted permanently.</p><div class="row"><button class="btn p" id="dely" style="background:var(--bad);border-color:var(--bad)">Yes, delete</button><button class="btn" data-mclose>Cancel</button></div>`);
    $('#dely').onclick=async()=>{try{await S.db.doc('leads/'+l.id).delete();closeModal();closeLead();toast('Lead deleted')}catch(e){toast('Not deleted: '+(e.message||e.code))}}};
+}
+// Admin: download every call (with remark and recording link) of one telecaller, or everyone, as an Excel file.
+function callsExcelDialog(){
+  modal(`<h3>Download calls with remarks (Excel)</h3>
+   <label class="f" style="margin-top:10px">Telecaller<select id="xa">${opts(S.team.map(m=>[m.id,m.name]).sort((a,b)=>String(a[1]).localeCompare(String(b[1]))),'','All telecallers')}</select></label>
+   <div class="f2"><label class="f">From date<input type="date" id="xf"></label><label class="f">To date<input type="date" id="xt"></label></div>
+   <div class="mut" style="font-size:13px">Leave dates blank for all calls. Each lead keeps its last 80 calls.</div>
+   <div class="row" style="margin-top:12px;justify-content:flex-end"><button class="btn" data-mclose>Cancel</button><button class="btn p" id="xgo">Download</button></div>`);
+  $('#xgo').onclick=()=>{
+    if(!window.XLSX)return toast('Excel library still loading — try again in a moment');
+    const ag=$('#xa').value,f=$('#xf').value,t=$('#xt').value;
+    const from=f?new Date(f+'T00:00:00').getTime():0,to=t?new Date(t+'T23:59:59').getTime():Infinity;
+    const p2=n=>String(n).padStart(2,'0'),dt=ms=>{const d=new Date(ms);return d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate())+' '+p2(d.getHours())+':'+p2(d.getMinutes())};
+    const rows=[];
+    S.leads.forEach(l=>(l.hist||[]).forEach(c=>{
+      if(!c||!c.at||(ag&&c.agent!==ag)||c.at<from||c.at>to)return;
+      const dur=c.durSec?Math.round(c.durSec/6)/10:(+c.dur||'');
+      rows.push({at:c.at,r:{'Date & time':dt(c.at),'Telecaller':mname(c.agent),'Customer name':l.name||'','Mobile':l.mobile||'','Product':pshort(l.product),
+        'Connected':c.conn?'Yes':'No','Outcome':DL[c.disp]?.[1]||c.disp||'','Interested':{yes:'Yes',no:'No',maybe:'Maybe'}[c.int]||c.int||'',
+        'Duration (min)':dur,'Follow-up':[c.fu||'',c.ft||''].join(' ').trim(),'Remark':c.remark||'',
+        'Recording link':(c.rec&&c.rec.url&&/^https:\/\//.test(c.rec.url))?c.rec.url:'','Current stage':l.stage||'New'}})}));
+    if(!rows.length)return toast('No calls found for this choice');
+    rows.sort((a,b)=>b.at-a.at);
+    const ws=XLSX.utils.json_to_sheet(rows.map(x=>x.r));
+    ws['!cols']=[17,16,22,13,16,10,22,10,13,16,60,45,14].map(w=>({wch:w}));
+    ws['!autofilter']={ref:ws['!ref']};
+    const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'Calls');
+    const who=ag?String(mname(ag)).replace(/[^A-Za-z0-9 ]/g,'').trim().replace(/ +/g,'_'):'All';
+    XLSX.writeFile(wb,'Calls_'+who+(f||t?'_'+(f||'start')+'_to_'+(t||today()):'_all')+'.xlsx');
+    closeModal();toast(rows.length+' calls downloaded ✓');
+  };
 }
 function closeLead(){$('#dr').classList.remove('open');S.open=null}
 $('#dr').querySelector('.sh').onclick=closeLead;
