@@ -200,8 +200,9 @@ const V={};
 function goLeads(stage,agent){S.f={...S.f,q:'',stage:stage||'',prod:'',agent:agent||'',limit:100};if(location.hash==='#leads')route();else location.hash='leads'}
 function goPipe(st){S.pp.stage=st;if(location.hash==='#pipeline')route();else location.hash='pipeline'}
 /* ---------- dashboard ---------- */
-V.dashboard={shell:()=>`<div class="vh"><div><h2>Today's numbers</h2><div class="mut" id="dsub"></div></div>
+V.dashboard={shell:()=>`<div class="vh"><div><h2 id="dttl">Today's numbers</h2><div class="mut" id="dsub"></div></div>
   <div class="row" id="rng">${pills([['today','Today'],['yest','Yesterday'],['week','7 days'],['month','This month']],S.range,'data-r')}</div></div>
+  ${isAdmin()?`<div class="row" id="dvw" style="margin-bottom:12px;flex-wrap:wrap">${pills([['all','Poori company'],...MGR_ROLES.map(r=>[r,r]),['Telecaller','Telecallers']],S.dv||'all','data-dv')}</div><div id="dmg" style="margin-bottom:14px"></div>`:''}
   <div class="kpis" id="kp"></div>
   <div class="cols"><div class="card"><h3>Telecaller-wise performance</h3><div class="scroll" id="agt" style="margin-top:8px"></div></div>
   <div class="card"><h3>Call outcome (disposition)</h3><div id="dsp" style="margin-top:10px"></div></div>
@@ -209,8 +210,21 @@ V.dashboard={shell:()=>`<div class="vh"><div><h2>Today's numbers</h2><div class=
   <div class="card"><h3>Product-wise</h3><div class="scroll" id="prd" style="margin-top:8px"></div></div></div>`,
  body(){
   document.querySelectorAll('#rng [data-r]').forEach(b=>b.onclick=()=>{S.range=b.dataset.r;render(true)});
-  const R=rangeOf(S.range),t=today(),C=calls().filter(c=>inR(c.date,R)),L=S.leads;
+  const R=rangeOf(S.range),t=today();let C=calls().filter(c=>inR(c.date,R)),L=S.leads,scope=null;
   $('#dsub').textContent=R[0]===R[1]?fd(R[0]):fd(R[0])+' – '+fd(R[1]);
+  if(isAdmin()){const dv=S.dv||'all',teamOf=id=>[id,...S.team.filter(m=>m.tl===id&&m.id!==id).map(m=>m.id)];
+   document.querySelectorAll('#dvw [data-dv]').forEach(b=>b.onclick=()=>{S.dv=b.dataset.dv;S.dm='';render(true)});
+   if(S.dm){scope=new Set(teamOf(S.dm));$('#dttl').textContent=mname(S.dm)+' — team dashboard';
+    $('#dmg').innerHTML=`<div class="row"><button class="btn s" id="dmb">← All ${esc(dv==='all'?'teams':dv)}</button><span class="mut">${esc(member(S.dm)?.role||'')} · ${scope.size-1} people in team</span></div>`;$('#dmb').onclick=()=>{S.dm='';render(true)}}
+   else if(dv!=='all'){const ms=S.team.filter(m=>m.role===dv&&m.active!==false);
+    if(MGR_ROLES.includes(dv)){scope=new Set(ms.flatMap(m=>teamOf(m.id)));$('#dttl').textContent=dv+' — all '+dv+' teams together';
+     const LL=S.leads,CC=calls().filter(c=>inR(c.date,R)),sm=(a,f)=>a.reduce((x,l)=>x+(+l[f]||0),0);
+     $('#dmg').innerHTML=ms.length?`<div class="kpis">${ms.map(m=>{const ids=new Set(teamOf(m.id)),ml=LL.filter(l=>ids.has(l.assignedTo)),mc=CC.filter(c=>ids.has(c.agent)),op=ml.filter(l=>!CLOSED.includes(l.stage));
+      return`<div class="kpi" data-dm="${esc(m.id)}" style="cursor:pointer" title="Open ${esc(m.name)}'s team dashboard"><small>${esc(m.role)} · ${ids.size-1} in team</small><b style="font-size:18px">${esc(m.name)}</b><small>${op.length} open leads · ${mc.length} calls · ${mc.filter(c=>c.disp==='Interested'||c.int==='yes').length} interested</small><small>Login ${ml.filter(l=>inR(l.loginDate,R)).length} · Disbursal ${esc(amt(sm(ml.filter(l=>inR(l.disbDate,R)),'disbAmt')))}</small></div>`}).join('')}</div><div class="mut" style="margin-top:6px">Click a card to open that team's dashboard.</div>`:`<div class="empty">No ${esc(dv)} yet — set roles in the Team tab</div>`;
+     $('#dmg').querySelectorAll('[data-dm]').forEach(k=>k.onclick=()=>{S.dm=k.dataset.dm;render(true)})}
+    else{scope=new Set(ms.map(m=>m.id));$('#dttl').textContent='Telecallers';$('#dmg').innerHTML=''}}
+   else{$('#dttl').textContent="Today's numbers — whole company";$('#dmg').innerHTML=''}
+   if(scope){C=C.filter(c=>scope.has(c.agent));L=L.filter(l=>scope.has(l.assignedTo))}}
   const conn=C.filter(c=>c.conn).length,intr=C.filter(c=>c.disp==='Interested'||c.int==='yes').length;
   const open=L.filter(l=>!CLOSED.includes(l.stage));
   const fuT=open.filter(l=>l.nextFU===t).length,fuO=open.filter(l=>l.nextFU&&l.nextFU<t).length;
@@ -221,7 +235,7 @@ V.dashboard={shell:()=>`<div class="vh"><div><h2>Today's numbers</h2><div class=
    .map(([a,b,c,h])=>`<div class="kpi${h?' hot':''}" data-k="${esc(a)}"><small>${esc(a)}</small><b>${esc(b)}</b><small>${esc(c)}</small></div>`).join('');
   const KG={'Interested':()=>goLeads('Interested'),'Follow-ups today':()=>{location.hash='followups'},'Login':()=>goPipe('Login'),'Approval':()=>goPipe('Approved'),'Disbursal':()=>goPipe('Disbursed'),'Unassigned leads':()=>goLeads('','__none'),'Total calls':()=>{location.hash='calling'},'Connected':()=>{location.hash='calling'}};
   $('#kp').querySelectorAll('[data-k]').forEach(k=>{const fn=KG[k.dataset.k];if(fn){k.style.cursor='pointer';k.title='Click to open the list';k.onclick=fn}});
-  const ag=callers();
+  const ag=callers().filter(m=>!scope||scope.has(m.id));
   $('#agt').innerHTML=ag.length?`<table class="stack"><thead><tr><th>Name</th><th class="r">Calls</th><th class="r">Connected</th><th class="r">Interested</th><th class="r">Not interested</th><th class="r">Not connected</th><th class="r">Follow-ups due</th><th class="r">Login</th><th class="r">Approval</th><th class="r">Disbursal</th><th class="r">Total leads</th></tr></thead><tbody>${ag.map(m=>{const c=C.filter(x=>x.agent===m.id),my=L.filter(l=>l.assignedTo===m.id);return`<tr><td>${esc(m.name)}</td><td class="r num">${c.length}</td><td class="r num">${c.filter(x=>x.conn).length}</td><td class="r num"><a href="#" data-gl="Interested|${m.id}">${c.filter(x=>x.disp==='Interested'||x.int==='yes').length}</a></td><td class="r num"><a href="#" data-gl="Not Interested|${m.id}">${c.filter(x=>x.disp==='Not Interested').length}</a></td><td class="r num">${c.filter(x=>!x.conn).length}</td><td class="r num">${my.filter(l=>!CLOSED.includes(l.stage)&&l.nextFU&&l.nextFU<=t).length}</td><td class="r num">${my.filter(l=>inR(l.loginDate,R)).length}</td><td class="r num">${my.filter(l=>inR(l.apprDate,R)).length}</td><td class="r num">${esc(amt(sum(my.filter(l=>inR(l.disbDate,R)),'disbAmt')))}</td><td class="r num">${my.length}</td></tr>`}).join('')}</tbody></table>`:'<div class="empty">Add telecallers in the Team tab</div>';
   $('#agt').querySelectorAll('[data-gl]').forEach(a=>a.onclick=e=>{e.preventDefault();const[st,ag]=a.dataset.gl.split('|');goLeads(st,ag)});
   const dr=DISPS.map(d=>[d[1],C.filter(c=>c.disp===d[0]).length,undefined,d[3]]).filter(r=>r[1]);
@@ -259,7 +273,7 @@ function bindRows(root){document.querySelectorAll(root+' tr[data-id]').forEach(t
 
 /* ---------- leads & allocation ---------- */
 V.leads={shell:()=>`<div class="vh"><div><h2>Leads & data allotment</h2><div class="mut" id="lsub"></div></div>
-  <div class="row">${isAdmin()?'<button class="btn k" id="imp">Import data</button><button class="btn" id="auto">Auto allot</button>':''}${isAdmin()?'<button class="btn" id="add">+ New lead</button>':''}${isAdmin()?'<button class="btn" id="csv">Copy CSV</button><button class="btn" id="lxl">Download leads (Excel)</button><button class="btn" id="cxl">Download calls (Excel)</button>':''}</div></div>
+  <div class="row">${isMgr()?'<button class="btn k" id="imp">Import data</button><button class="btn" id="auto">Auto allot</button>':''}${isAdmin()?'<button class="btn" id="add">+ New lead</button>':''}${isAdmin()?'<button class="btn" id="csv">Copy CSV</button><button class="btn" id="lxl">Download leads (Excel)</button><button class="btn" id="cxl">Download calls (Excel)</button>':''}</div></div>
   <div class="row" style="margin-bottom:10px"><input id="lq" placeholder="Search by name / mobile / city" style="flex:2 1 220px" value="${esc(S.f.q)}">
   <select id="ls" style="flex:1 1 150px">${opts(STAGES,S.f.stage,'All stages')}</select>
   <select id="lp" style="flex:1 1 150px">${opts(PRODUCTS,S.f.prod,'All products')}</select>
@@ -301,9 +315,9 @@ async function assign(ids,pick){
   for(const id of ids){const to=pick(n);try{await S.db.doc('leads/'+id).update({assignedTo:to,assignedAt:Date.now()});n++;$('#status').style.display='block';$('#status').textContent='Allotting… '+n+'/'+ids.length}catch(e){toast('Some leads were not allotted: '+(e.message||e.code));break}}
   S.sel.clear();setStatus();toast(n+' leads allotted'+(moved?' ('+moved+' moved from another telecaller)':'')+' — a lead stays with one person only');render(false)}
 function autoForm(){
-  const un=(S.flist||S.leads).filter(l=>!l.assignedTo&&!CLOSED.includes(l.stage));
-  const cs=S.team.filter(m=>m.active!==false&&m.role==='Telecaller');
-  modal(`<h2>Auto allotment</h2><p class="mut">The current filter has <b>${un.length}</b> unassigned leads. They will be shared equally (round-robin) among the selected telecallers.</p>
+  const un=(S.flist||S.leads).filter(l=>(isAdmin()?!l.assignedTo:l.assignedTo===S.me)&&!CLOSED.includes(l.stage));
+  const cs=S.team.filter(m=>m.active!==false&&LEAF_ROLES.includes(m.role)&&(isAdmin()||m.id!==S.me));
+  modal(`<h2>Auto allotment</h2><p class="mut">The current filter has <b>${un.length}</b> ${isAdmin()?'unassigned leads':'leads still with you'}. They will be shared equally (round-robin) among the selected telecallers.</p>
    <div class="grid" style="margin:12px 0">${(cs.length?cs:S.team.filter(m=>m.active!==false)).map(m=>`<label class="row"><input type="checkbox" data-ac="${esc(m.id)}" checked style="width:20px;min-height:20px"> ${esc(m.name)} <span class="mut">· ${esc(m.role)} · ${S.leads.filter(l=>l.assignedTo===m.id&&!CLOSED.includes(l.stage)).length} Open leads</span></label>`).join('')||'<div class="empty">No team members</div>'}</div>
    <label class="f">Max leads per telecaller (blank = share all)<input id="acx" type="number" min="1" inputmode="numeric"></label>
    <div class="row" style="margin-top:14px"><button class="btn p" id="acgo">Distribute</button><button class="btn" data-mclose>Cancel</button></div>`);
@@ -312,11 +326,11 @@ function autoForm(){
 }
 function normMob(s){const d=String(s||'').replace(/\D/g,'');return d.length>10?d.slice(-10):d}
 function importForm(){
-  modal(`<h2>Import data</h2><p class="mut">Choose an Excel/CSV file, or copy data from Excel/Google Sheets <b>including the heading row</b> and paste it below. Headings like Mobile, First Name, Last Name, Sourcing Branch/City, Product and Amount are detected automatically (only Mobile is required). Numbers already in the CRM are skipped. Add up to 2,000 leads at a time.</p>
+  modal(`<h2>Import data</h2><p class="mut">Choose an Excel/CSV file, or copy data from Excel/Google Sheets <b>including the heading row</b> and paste it below. Headings like Mobile, First Name, Last Name, Sourcing Branch/City, Product and Amount are detected automatically (only Mobile is required). Numbers already in the CRM are skipped. Add up to 2,000 leads at a time.${isAdmin()?'':' The data stays with you and your team only.'}</p>
    <label class="f">Choose an Excel / CSV file (or paste below)<input type="file" id="ifile" accept=".xlsx,.xls,.csv,.tsv,.txt"></label>
    <textarea id="ita" style="min-height:180px" placeholder="Rahul Verma	9826012345	Indore	PL	500000	Facebook"></textarea>
    <div class="f2" style="margin-top:10px"><label class="f">Default product<select id="ip">${opts(PRODUCTS,'','From file')}</select></label><label class="f">Source / data name<input id="is" placeholder="e.g. Dec Campaign Data"></label>
-   <label class="f">Allotment<select id="iall"><option value="">Allot later</option><option value="rr">Share equally among telecallers</option>${S.team.filter(m=>m.active!==false).map(m=>`<option value="${esc(m.id)}">All to ${esc(m.name)}</option>`).join('')}</select></label></div>
+   <label class="f">Allotment<select id="iall">${isAdmin()?'<option value="">Allot later</option>':`<option value="${esc(S.me)}">Keep with me (allot later)</option>`}<option value="rr">Share equally among telecallers</option>${S.team.filter(m=>m.active!==false).map(m=>`<option value="${esc(m.id)}">All to ${esc(m.name)}</option>`).join('')}</select></label></div>
    <div class="mut" id="ipv" style="margin-top:8px"></div>
    <div class="row" style="margin-top:14px"><button class="btn p" id="igo">Import</button><button class="btn" data-mclose>Cancel</button></div>`);
   const sp=l=>l.split(l.includes('\t')?'\t':',').map(x=>x.trim());
@@ -349,11 +363,12 @@ function importForm(){
      $('#ita').value=txt;$('#ita').oninput()}catch(x){$('#ipv').textContent='Could not read file: '+(x.message||x)}};
   $('#ita').oninput=()=>{const p=parse();$('#ipv').textContent=(p.map?'Headings detected ✓ · ':'')+p.out.length+' new leads · '+p.dup+' duplicates skipped · '+p.bad+' lines without a mobile number'+(p.out[0]?' · first: '+[p.out[0].name,p.out[0].mobile,p.out[0].city].filter(Boolean).join(', '):'')};
   $('#igo').onclick=async()=>{const{out}=parse();if(!out.length)return toast('No new leads found');
-   const al=$('#iall').value,cs=S.team.filter(m=>m.active!==false&&m.role==='Telecaller');const pool=cs.length?cs:S.team.filter(m=>m.active!==false);
+   if(out.length>2000)return toast('Up to 2,000 leads at a time — split the file');
+   const al=$('#iall').value,cs=S.team.filter(m=>m.active!==false&&LEAF_ROLES.includes(m.role)&&(isAdmin()||m.id!==S.me));const pool=cs.length?cs:S.team.filter(m=>m.active!==false);
    $('#igo').disabled=true;let n=0;
    for(const r of out){const to=al==='rr'?(pool[n%pool.length]?.id||''):al;
-    try{const ex=await S.db.doc('leads/m'+r.mobile).get();if(ex.exists){continue}await S.db.doc('leads/m'+r.mobile).set({...r,assignedTo:to,assignedAt:to?Date.now():0,stage:'New',attempts:0,createdAt:Date.now(),createdBy:S.me||'',hist:[]});n++;$('#ipv').textContent='Adding… '+n+'/'+out.length}
-    catch(e){toast(e.code==='quota_exceeded'?'Database limit reached — delete old dead leads':'Import stopped: '+(e.message||e.code));break}}
+    try{if(isAdmin()){const ex=await S.db.doc('leads/m'+r.mobile).get();if(ex.exists){continue}}await S.db.doc('leads/m'+r.mobile).set({...r,assignedTo:to,assignedAt:to?Date.now():0,stage:'New',attempts:0,createdAt:Date.now(),createdBy:S.me||'',hist:[]});n++;$('#ipv').textContent='Adding… '+n+'/'+out.length}
+    catch(e){if(!isAdmin()&&e.code==='permission-denied')continue;toast(e.code==='quota_exceeded'?'Database limit reached — delete old dead leads':'Import stopped: '+(e.message||e.code));break}}
    closeModal();toast(n+' leads imported')};
 }
 function leadForm(){
