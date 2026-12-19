@@ -154,14 +154,14 @@ const DISPS=[['Interested','Interested',1,'Interested',1],['Call Back','Call bac
 const DL=Object.fromEntries(DISPS.map(d=>[d[0],d]));
 const BANKS=['HDFC','ICICI','Axis','Kotak','IDFC First','Bajaj Finserv','Tata Capital','Aditya Birla','L&T Finance','Godrej Capital','Poonawalla','Piramal','Central Bank of India','IndusInd','LIC HFL','Chola','Aadhar HFL','AU SFB','SMFG India Credit','Other'];
 const ADMIN_EMAIL='atharvafinvisor@gmail.com';
-const ROLES=['Admin','Founder','Operation Head','RSM','ASM','Team Leader','Telecaller','Sub-DSA','Partner','Referral','pending'];
+const ROLES=['Admin','Founder','Operation Head','Sales Manager','RSM','ASM','Team Leader','Telecaller','Sub-DSA','Partner','Referral','pending'];
 
 const S={wa:[],waTab:'yes',db:null,assets:null,owner:false,leads:[],logs:[],team:[],me:null,loaded:{leads:0,logs:0,team:0},view:'dashboard',range:'today',sel:new Set(),f:{q:'',stage:'',prod:'',agent:'',limit:100},q:{tab:'fu',agent:''},fu:{agent:'',tab:'due'},pp:{stage:'Login'},open:null,cf:{}};
 
 const member=id=>S.team.find(m=>m.id===id);
 const mname=id=>member(id)?.name||(id?'—':'Unassigned');
 const meM=()=>member(S.me);
-const ADMIN_ROLES=['Admin','Founder'],MGR_ROLES=['Sub-DSA','Team Leader','RSM','ASM','Operation Head','Partner'],LEAF_ROLES=['Telecaller','Referral'],ALL_ROLES=[...ADMIN_ROLES,...MGR_ROLES,...LEAF_ROLES];
+const ADMIN_ROLES=['Admin','Founder'],MGR_ROLES=['Sub-DSA','Team Leader','Sales Manager','RSM','ASM','Operation Head','Partner'],LEAF_ROLES=['Telecaller','Referral'],ALL_ROLES=[...ADMIN_ROLES,...MGR_ROLES,...LEAF_ROLES];
 const isAdmin=()=>S.owner||(meM()?.active!==false&&ADMIN_ROLES.includes(meM()?.role));
 const isSub=()=>!isAdmin()&&meM()?.active!==false&&MGR_ROLES.includes(meM()?.role);
 const isMgr=()=>isAdmin()||isSub();
