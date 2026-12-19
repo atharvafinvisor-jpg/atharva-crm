@@ -161,11 +161,13 @@ const S={wa:[],waTab:'yes',db:null,assets:null,owner:false,leads:[],logs:[],team
 const member=id=>S.team.find(m=>m.id===id);
 const mname=id=>member(id)?.name||(id?'—':'Unassigned');
 const meM=()=>member(S.me);
-const ADMIN_ROLES=['Admin','Founder'],MGR_ROLES=['Sub-DSA','Team Leader','Sales Manager','RSM','ASM','Operation Head','Partner'],LEAF_ROLES=['Telecaller','Referral'],ALL_ROLES=[...ADMIN_ROLES,...MGR_ROLES,...LEAF_ROLES];
+const ADMIN_ROLES=['Admin','Founder'],MGR_ROLES=['Operation Head','RSM','ASM','Sales Manager','Team Leader','Sub-DSA','Partner'],LEAF_ROLES=['Telecaller','Referral'],ALL_ROLES=[...ADMIN_ROLES,...MGR_ROLES,...LEAF_ROLES];
 const isAdmin=()=>S.owner||(meM()?.active!==false&&ADMIN_ROLES.includes(meM()?.role));
 const isSub=()=>!isAdmin()&&meM()?.active!==false&&MGR_ROLES.includes(meM()?.role);
 const isMgr=()=>isAdmin()||isSub();
-const teamIds=()=>[S.me,...(S.allTeam||S.team).filter(m=>m.tl===S.me&&m.id!==S.me&&m.active!==false).map(m=>m.id)];
+// Everyone below a person through "Reports to" (RSM → ASM → Sales Manager → telecallers), at every level.
+const descOf=(id,all)=>{const out=[],seen=new Set([id]),q=[id];while(q.length){const x=q.shift();for(const m of all||[])if(m.tl===x&&!seen.has(m.id)){seen.add(m.id);out.push(m.id);q.push(m.id)}}return out};
+const teamIds=()=>{const all=S.allTeam||S.team;return[S.me,...descOf(S.me,all).filter(id=>all.find(m=>m.id===id)?.active!==false)]};
 const showMob=m=>isAdmin()?String(m||''):(String(m||'').slice(0,2)+'xxxxxx'+String(m||'').slice(-2));
 const approved=()=>S.owner||(meM()?.active!==false&&ALL_ROLES.includes(meM()?.role));
 const callers=()=>S.team.filter(m=>m.active!==false&&ALL_ROLES.includes(m.role));
@@ -212,7 +214,7 @@ V.dashboard={shell:()=>`<div class="vh"><div><h2 id="dttl">Today's numbers</h2><
   document.querySelectorAll('#rng [data-r]').forEach(b=>b.onclick=()=>{S.range=b.dataset.r;render(true)});
   const R=rangeOf(S.range),t=today();let C=calls().filter(c=>inR(c.date,R)),L=S.leads,scope=null;
   $('#dsub').textContent=R[0]===R[1]?fd(R[0]):fd(R[0])+' – '+fd(R[1]);
-  if(isAdmin()){const dv=S.dv||'all',teamOf=id=>[id,...S.team.filter(m=>m.tl===id&&m.id!==id).map(m=>m.id)];
+  if(isAdmin()){const dv=S.dv||'all',teamOf=id=>[id,...descOf(id,S.team)];
    document.querySelectorAll('#dvw [data-dv]').forEach(b=>b.onclick=()=>{S.dv=b.dataset.dv;S.dm='';render(true)});
    if(S.dm){scope=new Set(teamOf(S.dm));$('#dttl').textContent=mname(S.dm)+' — team dashboard';
     $('#dmg').innerHTML=`<div class="row"><button class="btn s" id="dmb">← All ${esc(dv==='all'?'teams':dv)}</button><span class="mut">${esc(member(S.dm)?.role||'')} · ${scope.size-1} people in team</span></div>`;$('#dmb').onclick=()=>{S.dm='';render(true)}}
@@ -282,8 +284,8 @@ V.leads={shell:()=>`<div class="vh"><div><h2>Leads & data allotment</h2><div cla
   ${isMgr()?`<div class="card row" id="bulk" style="margin-bottom:10px;padding:10px;display:none"><b id="bn"></b><span class="mut">Assign selected leads →</span><select id="ba" style="width:auto">${mopts('','Choose telecaller')}</select><button class="btn p s" id="bgo">Assign</button>${isAdmin()?'<button class="btn s" id="bun">Unassign</button>':''}<button class="btn s" id="bclr">Clear selection</button></div>`:''}
   <div class="card" style="padding:6px 10px" id="ll"></div>`,
  body(){
-  const f=S.f,q=f.q.toLowerCase();
-  let list=S.leads.filter(l=>(isMgr()||l.assignedTo===S.me)&&(!q||[l.name,l.mobile,l.city].join(' ').toLowerCase().includes(q))&&(!f.stage||(l.stage||'New')===f.stage)&&(!f.prod||l.product===f.prod)&&(!f.agent||(f.agent==='__none'?!l.assignedTo:l.assignedTo===f.agent))&&(!f.mgr||l.assignedTo===f.mgr||member(l.assignedTo)?.tl===f.mgr));
+  const f=S.f,q=f.q.toLowerCase(),mgrSet=f.mgr?new Set([f.mgr,...descOf(f.mgr,S.team)]):null;
+  let list=S.leads.filter(l=>(isMgr()||l.assignedTo===S.me)&&(!q||[l.name,l.mobile,l.city].join(' ').toLowerCase().includes(q))&&(!f.stage||(l.stage||'New')===f.stage)&&(!f.prod||l.product===f.prod)&&(!f.agent||(f.agent==='__none'?!l.assignedTo:l.assignedTo===f.agent))&&(!mgrSet||mgrSet.has(l.assignedTo)));
   list.sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));
   S.flist=list;
   $('#lsub').textContent=list.length+' leads'+(list.length>f.limit?' · showing first '+f.limit:'');
@@ -447,7 +449,7 @@ V.team={shell:()=>`<div class="vh"><div><h2>Team</h2><div class="mut">${isAdmin(
  body(){const t=today(),C=calls().filter(c=>c.date===t);
   if(!isAdmin()&&isSub()){teamMgr(C);const ta=$('#tadd');if(ta){ta.hidden=false;$('#tab').onclick=addMember}return}
   if(isAdmin()&&!$('#tmf')){$('#tlst').insertAdjacentHTML('beforebegin',`<div class="row" style="margin-bottom:10px"><select id="tmf" style="width:auto;min-width:240px">${opts(S.team.filter(m=>MGR_ROLES.includes(m.role)).map(m=>[m.id,m.name+' ('+m.role+') team']),S.tmf||'','Everyone')}</select><span class="mut">Pick a manager to see only their team</span></div>`);$('#tmf').onchange=e=>{S.tmf=e.target.value;render(false)}}
-  const TL=S.tmf?S.team.filter(m=>m.id===S.tmf||m.tl===S.tmf):S.team;
+  const TL=S.tmf?(()=>{const dn=new Set([S.tmf,...descOf(S.tmf,S.team)]);return S.team.filter(m=>dn.has(m.id))})():S.team;
   $('#tlst').innerHTML=TL.length?`<div class="scroll"><table class="stack"><thead><tr><th>Code</th><th>Name</th><th>Role</th><th>Office</th><th>Mobile</th><th>Reports to</th><th class="r">Open leads</th><th class="r">Calls today</th><th>Status</th>${S.owner?'<th>Payout slab</th>':''}${isAdmin()?'<th></th>':''}</tr></thead><tbody>${[...TL].sort((a,b)=>(parseInt(String(a.empCode||'').replace(/\D/g,''))||1e9)-(parseInt(String(b.empCode||'').replace(/\D/g,''))||1e9)).map(m=>`<tr><td class="num">${esc(m.empCode||'')}</td><td><b>${esc(m.name)}</b>${isAdmin()?` <button class="btn s" data-nmed="${esc(m.id)}" title="Edit name">✎</button>`:''}</td><td>${isAdmin()?`<select data-role="${esc(m.id)}" style="min-height:34px;padding:4px">${opts(ROLES,m.role)}</select>`:esc(m.role)}</td><td>${isAdmin()?`<select data-off="${esc(m.id)}" style="min-height:34px;padding:4px">${opts(OFFICES.map(o=>[o[0],o[0]]),m.office||'','—')}</select>`:esc(m.office||'')}</td><td class="num">${esc(m.mobile)}${isAdmin()?` <button class="btn s" data-mob="${esc(m.id)}" title="Edit mobile number">✎ Edit</button>`:''}</td><td>${isAdmin()&&m.id!==S.me?`<select data-tl="${esc(m.id)}" style="min-height:34px;padding:4px">${opts(S.team.filter(x=>x.id!==m.id&&x.active!==false&&[...ADMIN_ROLES,...MGR_ROLES].includes(x.role)).map(x=>[x.id,x.name+' ('+x.role+')']),m.tl||'','—')}</select>`:esc(m.tl?mname(m.tl):'')}</td><td class="r num">${S.leads.filter(l=>l.assignedTo===m.id&&!CLOSED.includes(l.stage)).length}</td><td class="r num">${C.filter(c=>c.agent===m.id).length}</td><td>${m.active===false?'<span class="tag" style="color:var(--bad)">Inactive</span>':'<span class="tag" style="color:var(--ok)">Active</span>'}</td>${S.owner?`<td>${paySlab(m)?`<b>${esc(paySlab(m))}</b>`:'<span class="mut">—</span>'} <button class="btn s" data-pay="${esc(m.id)}" title="Edit payout slab">✎ Edit</button></td>`:''}${isAdmin()?`<td><button class="btn s" data-tog="${esc(m.id)}">${m.active===false?'Activate':'Deactivate'}</button></td>`:''}</tr>`).join('')}</tbody></table></div>`:'<div class="empty">No members yet</div>';
   const save=async(id,u)=>{try{await S.db.doc('users/'+id).update(u);toast('Team updated')}catch(e){toast('Not saved: '+(e.message||e.code))}};
   document.querySelectorAll('[data-tl]').forEach(s=>s.onchange=async()=>{const id=s.dataset.tl,m=member(id),old=(m&&m.tl)||'',nw=s.value;const FV=firebase.firestore.FieldValue;try{const b=S.db.batch();b.update(S.db.doc('users/'+id),{tl:nw});if(old&&old!==nw&&member(old))b.update(S.db.doc('users/'+old),{team:FV.arrayRemove(id)});if(nw)b.update(S.db.doc('users/'+nw),{team:FV.arrayUnion(id)});await b.commit();toast('Reports-to updated')}catch(e){toast('Not saved: '+(e.message||e.code))}});
@@ -476,25 +478,26 @@ const paySlab=m=>S.owner?((S.pay&&S.pay[m.id]&&S.pay[m.id].slab)||m.payoutSlab||
 // Admin, once per session: every member gets a tl field, each manager's team list matches who reports to them,
 // and payout slabs move out of the member profiles (which managers can read) into the admin-only payouts collection.
 async function adminSync(){
-  if(!isAdmin()||V.adminSynced||!S.loaded.team||(S.owner&&!S.loaded.pay))return;V.adminSynced=1;
+  if(!isAdmin()||V.adminSyncing||!S.loaded.team||(S.owner&&!S.loaded.pay))return;V.adminSyncing=1;
   const FV=firebase.firestore.FieldValue;let b=S.db.batch(),n=0;const put=async(ref,data,set)=>{set?b.set(ref,data,{merge:true}):b.update(ref,data);if(++n>=400){await b.commit();b=S.db.batch();n=0}};
   try{
     for(const m of S.team){
       const u={};
       if(m.tl===undefined)u.tl='';
-      if(MGR_ROLES.includes(m.role)){const want=S.team.filter(x=>x.tl===m.id&&x.id!==m.id).map(x=>x.id).sort(),have=[...(m.team||[])].sort();if(want.join()!==have.join())u.team=want}
+      if(MGR_ROLES.includes(m.role)){const want=descOf(m.id,S.team).sort(),have=[...(m.team||[])].sort();if(want.join()!==have.join())u.team=want}
       else if(m.team&&m.team.length)u.team=[];
       if(S.owner&&m.payoutSlab!=null){if(!(S.pay&&S.pay[m.id]))await put(S.db.doc('payouts/'+m.id),{slab:String(m.payoutSlab),at:Date.now(),by:S.me},true);u.payoutSlab=FV.delete()}
       if(Object.keys(u).length)await put(S.db.doc('users/'+m.id),u);
     }
     if(n)await b.commit();
-  }catch(e){V.adminSynced=0;console.warn('adminSync',e)}
+  }catch(e){console.warn('adminSync',e)}
+  V.adminSyncing=0;
 }
 // Manager's own Team tab: their team, free members they can add, remove from team.
 function teamMgr(C){
   const mine=S.team.filter(m=>m.id!==S.me),free=(S.free||[]).filter(m=>m.active!==false);
   $('#tlst').innerHTML=`<div class="row" style="padding:8px 4px;gap:8px;flex-wrap:wrap"><b>Add to my team:</b><select id="tfm" style="width:auto;min-width:220px">${opts(free.map(m=>[m.id,m.name+' ('+(m.role||'pending')+')'+(m.empCode?' · '+m.empCode:'')]),'',free.length?'Choose a free member':'No free members right now')}</select><button class="btn p s" id="tfa">Add</button><span class="mut">Only members who are not in anyone's team are listed.</span></div>`+
-   (mine.length?`<div class="scroll"><table class="stack"><thead><tr><th>Code</th><th>Name</th><th>Role</th><th>Mobile</th><th class="r">Open leads</th><th class="r">Calls today</th><th>Status</th><th></th></tr></thead><tbody>${mine.map(m=>`<tr><td class="num">${esc(m.empCode||'')}</td><td><b>${esc(m.name)}</b></td><td>${['pending',...LEAF_ROLES].includes(m.role||'pending')?`<select data-mrole="${esc(m.id)}" style="min-height:34px;padding:4px">${opts(['pending',...LEAF_ROLES],m.role||'pending')}</select>`:esc(m.role)}</td><td class="num">${esc(m.mobile||'')}</td><td class="r num">${S.leads.filter(l=>l.assignedTo===m.id&&!CLOSED.includes(l.stage)).length}</td><td class="r num">${C.filter(c=>c.agent===m.id).length}</td><td>${m.active===false?'<span class="tag" style="color:var(--bad)">Inactive</span>':'<span class="tag" style="color:var(--ok)">Active</span>'}</td><td><button class="btn s" data-mrm="${esc(m.id)}">Remove</button></td></tr>`).join('')}</tbody></table></div>`:'<div class="empty">No one in your team yet. Add a free member above, or add a new member.</div>');
+   (mine.length?`<div class="scroll"><table class="stack"><thead><tr><th>Code</th><th>Name</th><th>Role</th><th>Reports to</th><th>Mobile</th><th class="r">Open leads</th><th class="r">Calls today</th><th>Status</th><th></th></tr></thead><tbody>${mine.map(m=>`<tr><td class="num">${esc(m.empCode||'')}</td><td><b>${esc(m.name)}</b></td><td>${m.tl===S.me&&['pending',...LEAF_ROLES].includes(m.role||'pending')?`<select data-mrole="${esc(m.id)}" style="min-height:34px;padding:4px">${opts(['pending',...LEAF_ROLES],m.role||'pending')}</select>`:esc(m.role||'pending')}</td><td>${esc(m.tl===S.me?'You':mname(m.tl))}</td><td class="num">${esc(m.mobile||'')}</td><td class="r num">${S.leads.filter(l=>l.assignedTo===m.id&&!CLOSED.includes(l.stage)).length}</td><td class="r num">${C.filter(c=>c.agent===m.id).length}</td><td>${m.active===false?'<span class="tag" style="color:var(--bad)">Inactive</span>':'<span class="tag" style="color:var(--ok)">Active</span>'}</td><td>${m.tl===S.me?`<button class="btn s" data-mrm="${esc(m.id)}">Remove</button>`:''}</td></tr>`).join('')}</tbody></table></div>`:'<div class="empty">No one in your team yet. Add a free member above, or add a new member.</div>');
   const FV=firebase.firestore.FieldValue;
   $('#tfa').onclick=async()=>{const id=$('#tfm').value;if(!id)return toast('Choose a member');try{const b=S.db.batch();b.update(S.db.doc('users/'+id),{tl:S.me});b.update(S.db.doc('users/'+S.me),{team:FV.arrayUnion(id)});await b.commit();toast('Added to your team ✓')}catch(e){toast('Not added: '+(e.message||e.code))}};
   document.querySelectorAll('[data-mrm]').forEach(bt=>bt.onclick=()=>{const m=member(bt.dataset.mrm);if(!m)return;
@@ -739,9 +742,9 @@ route();
         unsub.push(db.collection('users').onSnapshot(s=>{const all=s.docs.map(d=>({id:d.id,...d.data()})).sort(byName);S.allTeam=all;S.team=all;S.loaded.team=1;adminSync();later()},()=>{}));
         if(S.owner)unsub.push(db.collection('payouts').onSnapshot(s=>{S.pay={};s.docs.forEach(d=>S.pay[d.id]=d.data());S.loaded.pay=1;adminSync();later()},()=>{S.loaded.pay=1}));
       }else if(isSub()){
-        const U={mine:[],free:[]};const mrg=()=>{const me=meM()||{id:S.me};S.team=[me,...U.mine.filter(m=>m.id!==S.me)].sort(byName);S.free=U.free.filter(m=>m.id!==S.me).sort(byName);S.allTeam=[...S.team,...S.free];S.loaded.team=1;subSync();later()};
-        unsub.push(db.collection('users').where('tl','==',S.me).onSnapshot(s=>{U.mine=s.docs.map(d=>({id:d.id,...d.data()}));mrg()},()=>{}));
-        unsub.push(db.collection('users').where('tl','==','').where('role','in',['pending',...LEAF_ROLES]).onSnapshot(s=>{U.free=s.docs.map(d=>({id:d.id,...d.data()}));mrg()},()=>{}));
+        unsub.push(db.collection('users').onSnapshot(s=>{const all=s.docs.map(d=>({id:d.id,...d.data()}));const me=all.find(m=>m.id===S.me)||meM()||{id:S.me};const dn=new Set(descOf(S.me,all));
+          S.team=[me,...all.filter(m=>dn.has(m.id))].sort(byName);S.free=all.filter(m=>m.id!==S.me&&!(m.tl)&&['pending',...LEAF_ROLES].includes(m.role||'pending')).sort(byName);
+          S.allTeam=all;S.loaded.team=1;subSync();later()},()=>{}));
       }else{S.loaded.team=1}
       if(isSub()){subSync()}else{
       const lq=isAdmin()?db.collection('leads'):db.collection('leads').where('assignedTo','==',S.me);
