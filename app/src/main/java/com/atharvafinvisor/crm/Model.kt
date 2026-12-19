@@ -23,7 +23,7 @@ object C {
     )
     val CLOSED = setOf("Disbursed", "Rejected", "Not Interested", "Not Eligible", "Dead")
     val ADVANCED = setOf("Login", "Approved", "Disbursed")
-    val APPROVED_ROLES = setOf("Admin", "Team Leader", "Telecaller", "Sub-DSA", "Founder", "Operation Head", "RSM", "ASM", "Partner", "Referral")
+    val APPROVED_ROLES = setOf("Admin", "Team Leader", "Telecaller", "Sub-DSA", "Founder", "Operation Head", "RSM", "ASM", "Partner", "Referral", "Sales Manager")
     val ADMIN_ROLES = setOf("Admin", "Founder")   // only the Admin manages settings, data, numbers and recordings
 
     // Customer profile (product). Values match the web CRM's product list.
