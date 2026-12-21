@@ -268,8 +268,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         .sortedWith(compareBy({ !it.product.startsWith("DL") }, { it.createdAt }))
     fun upcoming(): List<Lead> {
         val t = C.today()
-        return leads.filter { !it.isClosed && it.nextFU > t }.sortedBy { it.nextFU + it.fuTime }
+        return leads.filter { !it.isClosed && it.stage != "Interested" && it.nextFU > t }.sortedBy { it.nextFU + it.fuTime }
     }
+    /** Leads marked Interested stay in their own tab (not in Upcoming). */
+    fun interested(): List<Lead> = leads.filter { it.stage == "Interested" }
+        .sortedWith(compareBy({ it.nextFU.isEmpty() }, { it.nextFU + it.fuTime }))
     fun all(): List<Lead> = leads.sortedByDescending { it.lastCallAt }
     /** Customers who tapped "Interested" on the WhatsApp link, newest first. */
     fun waInterested(): List<Lead> = leads.filter { it.waAns == "yes" && !it.isClosed }.sortedByDescending { it.waAt }

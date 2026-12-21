@@ -229,7 +229,7 @@ private fun HomeScreen(vm: AppViewModel) {
     }
     var tab by rememberSaveable { mutableStateOf(0) }
     val lists = listOf(
-        "Today/overdue" to vm.dueFollowUps(), "WhatsApp ✅" to vm.waInterested(), "New" to vm.fresh(),
+        "Today/overdue" to vm.dueFollowUps(), "WhatsApp ✅" to vm.waInterested(), "Interested" to vm.interested(), "New" to vm.fresh(),
         "Upcoming" to vm.upcoming(), "All" to vm.all()
     )
     Column(Modifier.fillMaxSize()) {
