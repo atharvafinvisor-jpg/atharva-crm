@@ -705,7 +705,7 @@ private fun TeamScreen(vm: AppViewModel) {
                 Switch(checked = vm.maskNumbers, onCheckedChange = { vm.setAppFlag("maskNumbers", it) })
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Remove numbers from phone call log after each call", modifier = Modifier.weight(1f), fontSize = 14.sp)
+                Text("Remove numbers from phone call log 5 min after each call", modifier = Modifier.weight(1f), fontSize = 14.sp)
                 Switch(checked = vm.clearCallLog, onCheckedChange = { vm.setAppFlag("clearCallLog", it) })
             }
             Row(verticalAlignment = Alignment.CenterVertically) {

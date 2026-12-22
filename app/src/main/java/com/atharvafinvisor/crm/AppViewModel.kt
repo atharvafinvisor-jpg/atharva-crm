@@ -379,6 +379,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         outcome = null
         openLeadId = lead.id
         CallHelper.startCall(ctx, lead.id, lead.mobile)
+        // Number leaves the phone's call log ~5 min after the call, even if the app is closed.
+        if (!isAdmin && clearCallLog) CallLogCleaner.schedule(ctx, lead.mobile)
     }
 
     /** Exotel click-to-call: Exotel rings this user's mobile, then the customer; the result comes back by webhook. */
@@ -451,11 +453,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             revealUntil = System.currentTimeMillis() + 3 * 60_000L
             val revealed = p.leadId
             viewModelScope.launch { delay(3 * 60_000L); if (revealLead == revealed) { revealLead = null; revealUntil = 0L } }
-            if (!isAdmin && clearCallLog) {
-                CallHelper.deleteFromCallLog(ctx, p.mobile)
-                val appCtx = ctx.applicationContext
-                viewModelScope.launch { delay(8000); CallHelper.deleteFromCallLog(appCtx, p.mobile) }
-            }
+            // Call is over: the number is removed from the phone's call log 5 minutes from now.
+            if (!isAdmin && clearCallLog) CallLogCleaner.schedule(ctx, p.mobile)
             val note = when {
                 info == null -> "Call not found in the call log — choose the outcome yourself"
                 !talked -> "Call did not connect"
