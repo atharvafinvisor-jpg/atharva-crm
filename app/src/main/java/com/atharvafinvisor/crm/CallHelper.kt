@@ -160,18 +160,30 @@ object CallHelper {
      * don't pile up in the telecaller's Recents / call history. Returns rows removed.
      */
     fun deleteFromCallLog(ctx: Context, mobile: String): Int {
-        if (!has(ctx, Manifest.permission.WRITE_CALL_LOG) || !has(ctx, Manifest.permission.READ_CALL_LOG)) return 0
         val last10 = mobile.filter { it.isDigit() }.takeLast(10)
         if (last10.length < 10) return 0
+        return sweepCallLog(ctx, setOf(last10), 0L)
+    }
+
+    /**
+     * Deletes call-log rows (last 30 days) whose number is one of [numbers] (last 10 digits)
+     * and that are older than [olderThanMs]. Matches on digits only, so numbers saved as
+     * "+91 98260-31666" or "098260 31666" are caught too.
+     */
+    fun sweepCallLog(ctx: Context, numbers: Set<String>, olderThanMs: Long): Int {
+        if (numbers.isEmpty()) return 0
+        if (!has(ctx, Manifest.permission.WRITE_CALL_LOG) || !has(ctx, Manifest.permission.READ_CALL_LOG)) return 0
+        val now = System.currentTimeMillis()
         return try {
             val ids = mutableListOf<Long>()
             ctx.contentResolver.query(
-                CallLog.Calls.CONTENT_URI, arrayOf(CallLog.Calls._ID, CallLog.Calls.NUMBER),
-                "${CallLog.Calls.NUMBER} LIKE ?", arrayOf("%" + last10), null
+                CallLog.Calls.CONTENT_URI, arrayOf(CallLog.Calls._ID, CallLog.Calls.NUMBER, CallLog.Calls.DATE),
+                "${CallLog.Calls.DATE} >= ?", arrayOf((now - 30L * 86_400_000L).toString()), null
             )?.use { c ->
                 while (c.moveToNext()) {
-                    val num = (c.getString(1) ?: "").filter { it.isDigit() }
-                    if (num.endsWith(last10)) ids.add(c.getLong(0))
+                    val num = (c.getString(1) ?: "").filter { it.isDigit() }.takeLast(10)
+                    val date = c.getLong(2)
+                    if (num.length == 10 && num in numbers && now - date >= olderThanMs) ids.add(c.getLong(0))
                 }
             }
             var n = 0

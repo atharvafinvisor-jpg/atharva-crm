@@ -50,6 +50,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     var profileLoaded by mutableStateOf(false)
         private set
     var leads by mutableStateOf<List<Lead>>(emptyList())
+    private var appInfoSent = false
         private set
     var leadsLoaded by mutableStateOf(false)
         private set
@@ -419,6 +420,27 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** Called when the app comes back to the front, e.g. after a call ends. */
     fun onResume(ctx: Context) {
         canDeleteRecs = CallHelper.canDeleteSilently(ctx)
+        // Safety net: whenever the app opens, remove any CRM customer number from the phone's
+        // call log that is older than 5 minutes (in case the 5-minute timer was stopped by the phone).
+        if (!isAdmin && clearCallLog && leads.isNotEmpty()) {
+            val appCtx = ctx.applicationContext
+            val nums = leads.map { it.mobile.filter { c -> c.isDigit() }.takeLast(10) }.filter { it.length == 10 }.toSet()
+            viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+                CallHelper.sweepCallLog(appCtx, nums, CallLogCleaner.DELAY_MIN * 60_000L)
+            }
+        }
+        // Tell admin which app version this phone has and whether call-log permission is on.
+        uid?.let { u ->
+            if (!appInfoSent) {
+                appInfoSent = true
+                val perm = CallHelper.has(ctx, android.Manifest.permission.WRITE_CALL_LOG)
+                db.collection("users").document(u).update(mapOf(
+                    "appVersion" to BuildConfig.VERSION_NAME,
+                    "callLogPerm" to perm,
+                    "appSeenAt" to System.currentTimeMillis()
+                ))
+            }
+        }
         flushPhoneDeletes()
         if (waHold) {
             waHold = false
