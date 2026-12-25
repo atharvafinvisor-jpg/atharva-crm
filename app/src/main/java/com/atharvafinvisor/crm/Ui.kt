@@ -117,7 +117,7 @@ fun AppRoot(vm: AppViewModel) {
                 !vm.profileLoaded -> Loading("Loading profile…")
                 !vm.approved -> PendingScreen(vm)
                 vm.openLeadId != null && vm.lead(vm.openLeadId) != null -> LeadScreen(vm, vm.lead(vm.openLeadId)!!)
-                vm.showAdminWeb && vm.isAdmin -> AdminWebScreen(vm)
+                vm.showAdminWeb && (vm.isAdmin || vm.isManager) -> AdminWebScreen(vm)
                 vm.showTeam && vm.isAdmin -> TeamScreen(vm)
                 vm.showAttendance -> AttendanceScreen(vm)
                 vm.showProfile -> ProfileScreen(vm)
@@ -244,10 +244,10 @@ private fun HomeScreen(vm: AppViewModel) {
                 }
             },
             actions = {
-                if (vm.isAdmin && BuildConfig.WEB_URL.isNotEmpty()) {
+                if ((vm.isAdmin || vm.isManager) && BuildConfig.WEB_URL.isNotEmpty()) {
                     TextButton(onClick = {
                         vm.showAdminWeb = true
-                    }) { Text("Admin", color = Color.White) }
+                    }) { Text(if (vm.isAdmin) "Admin" else "👥 Meri Team", color = Color.White) }
                 }
                 TextButton(onClick = { vm.logout() }) { Text("Log out", color = Color(0xFFD9CCFF)) }
             },
@@ -624,7 +624,7 @@ private fun AdminWebScreen(vm: AppViewModel) {
     }
     Column(Modifier.fillMaxSize()) {
         TopAppBar(
-            title = { Text("Admin", fontWeight = FontWeight.Bold) },
+            title = { Text(if (vm.isAdmin) "Admin" else "Meri Team", fontWeight = FontWeight.Bold) },
             navigationIcon = { TextButton(onClick = { vm.showAdminWeb = false }) { Text("←", color = Color.White, fontSize = 20.sp) } },
             actions = { TextButton(onClick = { web?.reload() }) { Text("Reload", color = Color.White) } },
             modifier = Modifier.background(HeaderBrush),
@@ -667,7 +667,7 @@ private fun AdminWebScreen(vm: AppViewModel) {
                             }
                         }
                     }
-                    loadUrl(BuildConfig.WEB_URL)
+                    loadUrl(if (vm.isAdmin) BuildConfig.WEB_URL else BuildConfig.WEB_URL.trimEnd('/') + "/#team")
                     web = this
                 }
             },

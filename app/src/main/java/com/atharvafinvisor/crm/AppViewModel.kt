@@ -123,6 +123,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     val approved: Boolean
         get() = isOwnerEmail || (role in C.APPROVED_ROLES && profile?.get("active") != false)
     val isAdmin: Boolean get() = isOwnerEmail || (approved && role in C.ADMIN_ROLES)
+    /** Sub-DSA, RSM, ASM, Operation Head, Sales Manager, Team Leader, Partner: manage their own team. */
+    val isManager: Boolean get() = !isAdmin && approved && role in C.MGR_ROLES
     var ownerVerified by mutableStateOf(false)
         private set
     private val isOwnerEmail get() = ownerVerified && email.equals(BuildConfig.ADMIN_EMAIL, ignoreCase = true)
