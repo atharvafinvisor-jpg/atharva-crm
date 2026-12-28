@@ -62,6 +62,7 @@ main{padding:20px max(3vw,14px) 60px;max-width:1400px;margin:0 auto}
     <a href="#calling" data-v="calling">Calling</a>
     <a href="#leads" data-v="leads">Leads & allotment</a>
     <a href="#followups" data-v="followups">Follow-up</a>
+    <a href="#interested" data-v="interested">Interested ⭐</a>
     <a href="#pipeline" data-v="pipeline">Login / Approval / Disbursal</a>
     <a href="#team" data-v="team">Team</a>
     <a href="#attendance" data-v="attendance">Attendance</a>
@@ -156,7 +157,7 @@ const BANKS=['HDFC','ICICI','Axis','Kotak','IDFC First','Bajaj Finserv','Tata Ca
 const ADMIN_EMAIL='atharvafinvisor@gmail.com';
 const ROLES=['Admin','Founder','Operation Head','Sales Manager','RSM','ASM','Team Leader','Telecaller','Sub-DSA','Partner','Referral','pending'];
 
-const S={wa:[],waTab:'yes',db:null,assets:null,owner:false,leads:[],logs:[],team:[],me:null,loaded:{leads:0,logs:0,team:0},view:'dashboard',range:'today',sel:new Set(),f:{q:'',stage:'',prod:'',agent:'',limit:100},q:{tab:'fu',agent:''},fu:{agent:'',tab:'due'},pp:{stage:'Login'},open:null,cf:{}};
+const S={wa:[],waTab:'yes',db:null,assets:null,owner:false,leads:[],logs:[],team:[],me:null,loaded:{leads:0,logs:0,team:0},view:'dashboard',range:'today',sel:new Set(),f:{q:'',stage:'',prod:'',agent:'',limit:100},q:{tab:'fu',agent:''},fu:{agent:'',tab:'due'},pp:{stage:'Login'},it:{agent:'',tab:'int',q:''},open:null,cf:{}};
 
 const member=id=>S.team.find(m=>m.id===id);
 const mname=id=>member(id)?.name||(id?'—':'Unassigned');
@@ -190,7 +191,7 @@ function closeModal(){$('#md').classList.remove('open')}
 $('#md').onclick=e=>{if(e.target.id==='md')closeModal()};
 
 /* ---------- routing ---------- */
-const VIEWS=['dashboard','calling','leads','followups','pipeline','team','attendance','whatsapp'];
+const VIEWS=['dashboard','calling','leads','followups','interested','pipeline','team','attendance','whatsapp'];
 function route(){const h=location.hash.slice(1);S.view=VIEWS.includes(h)?h:'dashboard';document.querySelectorAll('#nav a').forEach(a=>a.classList.toggle('on',a.dataset.v===S.view));render(true)}
 window.addEventListener('hashchange',route);
 function render(shell){const v=V[S.view];if(shell)$('#main').innerHTML=v.shell();v.body();}
@@ -400,6 +401,24 @@ V.followups={shell:()=>`<div class="vh"><div><h2>Follow-up</h2><div class="mut">
   $('#ft').querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{S.fu.tab=b.dataset.f;render(false)});
   const list=sets[S.fu.tab][1];
   $('#fl').innerHTML=list.length?leadTable(list.slice(0,400),false):'<div class="empty">No follow-ups here</div>';bindRows('#fl')}};
+
+/* ---------- interested customers ---------- */
+V.interested={shell:()=>`<div class="vh"><div><h2>Interested customers</h2><div class="mut">Jin customers ne loan mein interest dikhaya. Inke documents lekar file login karwayein.</div></div>
+  <div class="row">${isMgr()?`<select id="ia" style="width:auto">${opts(S.team.map(m=>[m.id,m.name]),S.it.agent,'All telecallers')}</select>`:''}<input id="iq" placeholder="Search name / mobile / city" value="${esc(S.it.q)}" style="width:220px">${isAdmin()?'<button class="btn" id="ix">Download (Excel)</button>':''}</div></div>
+  <div class="row" id="it" style="margin-bottom:12px"></div><div class="card" style="padding:6px 10px" id="il"></div>`,
+ body(){const ag=isMgr()?S.it.agent:S.me,q=S.it.q.toLowerCase();
+  if($('#ia'))$('#ia').onchange=e=>{S.it.agent=e.target.value;render(false)};
+  $('#iq').oninput=e=>{S.it.q=e.target.value;clearTimeout(S.it.t);S.it.t=setTimeout(()=>render(false),250)};
+  const base=S.leads.filter(l=>(isMgr()||l.assignedTo===S.me)&&(!ag||l.assignedTo===ag)&&(!q||[l.name,l.mobile,l.city].join(' ').toLowerCase().includes(q)));
+  const srt=a=>a.sort((x,y)=>(y.lastCallAt||0)-(x.lastCallAt||0));
+  const sets={int:['Interested',srt(base.filter(l=>l.stage==='Interested'))],docs:['Documents pending',srt(base.filter(l=>l.stage==='Docs Pending'))],wa:['WhatsApp ✅ Yes (abhi New)',srt(base.filter(l=>l.waAns==='yes'&&(l.stage||'New')==='New'))]};
+  $('#it').innerHTML=Object.entries(sets).map(([k,[l,a]])=>`<button class="chip${k===S.it.tab?' on':''}" data-i="${k}">${esc(l)} <b class="num">${a.length}</b></button>`).join('');
+  $('#it').querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>{S.it.tab=b.dataset.i;render(false)});
+  const list=sets[S.it.tab][1];
+  const rem=l=>{const h=(l.hist||[]).filter(x=>x&&x.remark).sort((a,b)=>(b.at||0)-(a.at||0))[0];return h?h.remark:''};
+  $('#il').innerHTML=list.length?`<div class="scroll"><table class="stack"><thead><tr><th>Customer</th><th>Product</th><th>City</th><th class="r">Amount</th><th>Telecaller</th><th>Last remark</th><th>Last call</th><th>Follow-up</th></tr></thead><tbody>${list.slice(0,500).map(l=>`<tr class="click" data-id="${esc(l.id)}"><td><b>${esc(l.name||'—')}</b><div class="mut num">${esc(showMob(l.mobile))}</div></td><td>${esc(pshort(l.product))}</td><td>${esc(l.city||'')}</td><td class="r num">${l.amount?esc(amt(l.amount)):''}</td><td>${esc(mname(l.assignedTo))}</td><td style="max-width:280px">${esc(rem(l))}</td><td>${esc(ft(l.lastCallAt))}</td><td class="num">${esc(fd(l.nextFU))} ${esc(l.fuTime||'')}</td></tr>`).join('')}</tbody></table></div>`:'<div class="empty">Is list mein abhi koi customer nahi hai</div>';
+  bindRows('#il');
+  if($('#ix'))$('#ix').onclick=()=>leadsExcel(list)}};
 
 /* ---------- pipeline ---------- */
 V.pipeline={shell:()=>`<div class="vh"><div><h2>Login · Approval · Disbursal</h2><div class="mut">Status of files logged with banks/NBFCs. Open a lead to fill in its loan status.</div></div>
