@@ -49,6 +49,7 @@ body.lock .num,body.lock .big{user-select:none;-webkit-user-select:none}
 .brand i{width:12px;height:12px;border-radius:50%;background:var(--acc);box-shadow:0 0 0 4px #ff4f0033}
 .nav{display:flex;gap:2px;overflow-x:auto;flex:1}
 .nav a{color:#b9bec6;text-decoration:none;padding:9px 12px;border-radius:8px;white-space:nowrap;font-weight:500;flex:none}
+.nav a b{background:var(--acc);color:#fff;border-radius:6px;padding:1px 7px;font-size:12.5px;margin-left:4px}.nav a b:empty{display:none}
 .nav a.on{color:#fff;background:#2a2d32;box-shadow:inset 0 -2px 0 var(--acc)}
 .who{display:flex;gap:8px;align-items:center;color:#b9bec6;font-size:14px}
 .who button{background:#2a2d32;color:#fff;border:0;border-radius:8px;padding:8px 12px;min-height:38px;cursor:pointer}
@@ -61,6 +62,7 @@ main{padding:20px max(3vw,14px) 60px;max-width:1400px;margin:0 auto}
     <a href="#dashboard" data-v="dashboard">Dashboard</a>
     <a href="#calling" data-v="calling">Calling</a>
     <a href="#leads" data-v="leads">Leads & allotment</a>
+    <a href="#website" data-v="website" id="wlnav" hidden>Website leads <b id="wlct"></b></a>
     <a href="#followups" data-v="followups">Follow-up</a>
     <a href="#interested" data-v="interested">Interested ⭐</a>
     <a href="#pipeline" data-v="pipeline">Login / Approval / Disbursal</a>
@@ -157,7 +159,7 @@ const BANKS=['HDFC','ICICI','Axis','Kotak','IDFC First','Bajaj Finserv','Tata Ca
 const ADMIN_EMAIL='atharvafinvisor@gmail.com';
 const ROLES=['Admin','Founder','Operation Head','Sales Manager','RSM','ASM','Team Leader','Telecaller','Sub-DSA','Partner','Referral','pending'];
 
-const S={wa:[],waTab:'yes',db:null,assets:null,owner:false,leads:[],logs:[],team:[],me:null,loaded:{leads:0,logs:0,team:0},view:'dashboard',range:'today',sel:new Set(),f:{q:'',stage:'',prod:'',agent:'',limit:100},q:{tab:'fu',agent:''},fu:{agent:'',tab:'due'},pp:{stage:'Login'},it:{agent:'',tab:'int',q:''},open:null,cf:{}};
+const S={wl:[],wlTab:'new',wlErr:'',wlPick:{},wa:[],waTab:'yes',db:null,assets:null,owner:false,leads:[],logs:[],team:[],me:null,loaded:{leads:0,logs:0,team:0},view:'dashboard',range:'today',sel:new Set(),f:{q:'',stage:'',prod:'',agent:'',limit:100},q:{tab:'fu',agent:''},fu:{agent:'',tab:'due'},pp:{stage:'Login'},it:{agent:'',tab:'int',q:''},open:null,cf:{}};
 
 const member=id=>S.team.find(m=>m.id===id);
 const mname=id=>member(id)?.name||(id?'—':'Unassigned');
@@ -191,7 +193,7 @@ function closeModal(){$('#md').classList.remove('open')}
 $('#md').onclick=e=>{if(e.target.id==='md')closeModal()};
 
 /* ---------- routing ---------- */
-const VIEWS=['dashboard','calling','leads','followups','interested','pipeline','team','attendance','whatsapp'];
+const VIEWS=['dashboard','calling','leads','website','followups','interested','pipeline','team','attendance','whatsapp'];
 function route(){const h=location.hash.slice(1);S.view=VIEWS.includes(h)?h:'dashboard';document.querySelectorAll('#nav a').forEach(a=>a.classList.toggle('on',a.dataset.v===S.view));render(true)}
 window.addEventListener('hashchange',route);
 function render(shell){const v=V[S.view];if(shell)$('#main').innerHTML=v.shell();v.body();}
@@ -387,6 +389,58 @@ function leadForm(){
    const to=$('#nt').value;
    try{const ref=S.db.doc('leads/m'+mob);if((await ref.get()).exists)return toast('This number is already in the CRM');await ref.set({name:$('#nn').value.trim(),mobile:mob,city:$('#nc').value.trim(),product:$('#np').value,amount:+$('#na').value||'',source:$('#ns').value.trim(),assignedTo:to,assignedAt:to?Date.now():0,stage:'New',attempts:0,createdAt:Date.now(),createdBy:S.me||'',hist:[]});closeModal();toast('Lead added');openLead(ref.id)}catch(e){toast('Not saved: '+(e.message||e.code))}};
 }
+
+/* ---------- website leads (from the public page check.html) ---------- */
+// Financial details are kept 15 days, then cleared the next time the Admin opens the CRM. Files in progress keep them.
+const WL_DAYS=15,WL_KEEP=['Docs Pending','Login','Approved'],WL_SRC='Eligibility page';
+const wlExp=at=>(+at||0)+WL_DAYS*864e5;
+const wlLeft=x=>{const n=Math.ceil((x-Date.now())/864e5);return n<=0?'Expired':n===1?'1 day':n+' days'};
+const WL_F=[['est','Estimated loan'],['fit','Banks that may fit'],['inc','Monthly income'],['emi','Current EMIs'],['bnc','EMI bounces (12 months)'],['cibil','CIBIL (customer said)'],['abb','Average bank balance'],['abbEst','Estimate by bank balance'],['work','Work'],['age','Age'],['to','Yearly turnover'],['sect','Sector'],['biz','Business and documents'],['prop','Property value'],['loans','Current loans']];
+const wlRows=d=>WL_F.filter(([k])=>d&&d[k]).map(([k,l])=>`<tr><td class="mut" style="width:38%">${esc(l)}</td><td style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(d[k])}</td></tr>`).join('');
+const wlCard=l=>{if(!l.fin)return'';const keep=WL_KEEP.includes(l.stage),ex=+l.finExp||0;if(!keep&&ex<Date.now())return'';
+  return`<div class="card" style="margin-top:14px"><h3>From the eligibility page</h3><div class="mut" style="font-size:13px;margin-top:2px">${keep?'Kept while this file is in progress':'Details expire on '+esc(fd(ymd(new Date(ex))))+' ('+esc(wlLeft(ex))+' left)'}. Figures are the customer's own, please verify.</div><table style="margin-top:8px"><tbody>${wlRows(l.fin)}</tbody></table></div>`};
+V.website={shell:()=>`<div class="vh"><div><h2>Website leads</h2><div class="mut">Customers who submitted the eligibility page. Financial details clear after ${WL_DAYS} days.</div></div>
+  <button class="btn" id="wlk">Copy customer link</button></div><div class="row" id="wlt" style="margin-bottom:12px"></div><div class="card" style="padding:6px 10px" id="wll"></div>`,
+ body(){
+  if(!isAdmin()){$('#wlt').innerHTML='';$('#wlk').hidden=true;$('#wll').innerHTML='<div class="empty">This list is for the Admin only.</div>';return}
+  const url=location.href.split('#')[0].replace(/index\.html$/,'')+'check.html';
+  $('#wlk').onclick=()=>navigator.clipboard.writeText(url).then(()=>toast('Customer link copied'),()=>toast(url));
+  if(S.wlErr){$('#wlt').innerHTML='';$('#wll').innerHTML=`<div class="empty">Website leads cannot be read yet. Add the "webleads" rule in Firebase, Firestore, Rules, then refresh this page.<br><span class="mut">${esc(S.wlErr)}</span></div>`;return}
+  const by=k=>S.wl.filter(w=>k==='all'||(k==='new'?w.status==='new':w.status!=='new'));
+  $('#wlt').innerHTML=[['new','New'],['done','Allotted'],['all','All']].map(([k,l])=>`<button class="chip${k===S.wlTab?' on':''}" data-wl="${k}">${l} <b class="num">${by(k).length}</b></button>`).join('');
+  $('#wlt').querySelectorAll('[data-wl]').forEach(b=>b.onclick=()=>{S.wlTab=b.dataset.wl;render(false)});
+  const L=by(S.wlTab),lb=Object.fromEntries(S.leads.map(l=>[l.id,l]));
+  $('#wll').innerHTML=L.length?`<div class="scroll"><table class="stack"><thead><tr><th>Date</th><th>Customer</th><th>City</th><th>Loan</th><th>Estimate</th><th>Banks that may fit</th><th>Expires in</th><th>In CRM</th><th>Allot to</th></tr></thead><tbody>${L.map(w=>{const x=lb['m'+w.mobile],d=w.d||{},nw=w.status==='new',pk=S.wlPick[w.id]??(x?.assignedTo||'');
+   return`<tr class="click" data-w="${esc(w.id)}"><td data-l="Date" class="num">${esc(ft(w.at))}</td><td data-l="Customer"><b>${esc(w.name)}</b><div class="mut num">${esc(w.mobile)}</div></td><td data-l="City">${esc(w.city)}${w.state?', '+esc(w.state):''}</td><td data-l="Loan">${esc(pshort(w.product))}${w.amount?' '+esc(amt(w.amount)):''}</td><td data-l="Estimate">${esc(d.est||'')}</td><td data-l="Banks">${esc(d.fit||'')}</td><td data-l="Expires in" class="num">${w.d?esc(wlLeft(wlExp(w.at))):nw?'Cleared':''}</td><td data-l="In CRM">${x?stageTag(x.stage)+`<div class="mut">${esc(mname(x.assignedTo))}</div>`:'<span class="mut">New number</span>'}</td><td data-l="Allot to">${nw?`<div class="row" style="flex-wrap:nowrap"><select data-wp="${esc(w.id)}" style="min-width:150px;min-height:36px;padding:4px 8px">${mopts(pk,'Choose')}</select><button class="btn p s" style="flex:none" data-wa="${esc(w.id)}">Allot</button></div>`:esc(w.toName||'')}</td></tr>`}).join('')}</tbody></table></div>`:`<div class="empty">${S.wlTab==='new'?'No new website leads. Copy the customer link above and share it.':'Nothing here yet'}</div>`;
+  const R=$('#wll');
+  R.querySelectorAll('[data-wp]').forEach(s=>s.onchange=()=>{S.wlPick[s.dataset.wp]=s.value});
+  R.querySelectorAll('[data-wa]').forEach(b=>b.onclick=()=>wlAllot(b.dataset.wa,R.querySelector(`[data-wp="${CSS.escape(b.dataset.wa)}"]`).value,b));
+  R.querySelectorAll('[data-w]').forEach(t=>t.onclick=e=>{if(!e.target.closest('select,button'))wlOpen(t.dataset.w)});
+ }};
+function wlOpen(id){const w=S.wl.find(x=>x.id===id);if(!w)return;
+  if(w.status!=='new'&&S.leads.some(l=>l.id==='m'+w.mobile))return openLead('m'+w.mobile);
+  modal(`<h2>${esc(w.name)}</h2><p class="mut">${esc(w.mobile)} · ${esc(w.city)}${w.state?', '+esc(w.state):''} · ${esc(w.product)}${w.amount?' · '+esc(amt(w.amount)):''}</p><p class="mut" style="font-size:13px">Submitted ${esc(ft(w.at))}. Allowed calls and WhatsApp. Figures are the customer's own, please verify.</p>
+   ${w.d?`<table><tbody>${wlRows(w.d)}</tbody></table>`:'<div class="empty">Financial details were cleared after 15 days</div>'}
+   <div class="row" style="margin-top:14px"><button class="btn" data-mclose>Close</button><button class="btn s" id="wldel" style="margin-left:auto;color:var(--bad)">Delete</button></div>`);
+  $('#wldel').onclick=()=>{const b=$('#wldel');if(b.dataset.sure!=='1'){b.dataset.sure='1';b.textContent='Tap again to delete permanently';return}S.db.doc('webleads/'+id).delete().then(()=>{closeModal();toast('Deleted')},e=>toast('Not deleted: '+(e.message||e.code)))}}
+async function wlAllot(id,to,btn){const w=S.wl.find(x=>x.id===id);if(!w||w.status!=='new')return;if(!to)return toast('Choose a telecaller');
+  if(!/^[6-9]\d{9}$/.test(String(w.mobile)))return toast('This lead has a wrong mobile number');
+  btn.disabled=true;const FV=firebase.firestore.FieldValue,ref=S.db.doc('leads/m'+w.mobile),now=Date.now();
+  try{const ex=await ref.get(),o=ex.exists?ex.data():null,b=S.db.batch(),live=w.d&&wlExp(w.at)>now,fin=live?{fin:w.d,finExp:wlExp(w.at)}:{};
+   const note='Eligibility page '+fd(ymd(new Date(w.at)))+': asked for '+(pshort(w.product)||'a loan')+(w.amount?' '+amt(w.amount):'');
+   if(!o)b.set(ref,{name:w.name||'',mobile:String(w.mobile),city:w.city||'',product:PRODUCTS.includes(w.product)?w.product:'Other',amount:+w.amount||'',source:WL_SRC,notes:note,assignedTo:to,assignedAt:now,stage:'New',attempts:0,createdAt:now,createdBy:S.me||'',hist:[],...fin});
+   else{const u={...fin,notes:[o.notes,note].filter(Boolean).join('\n')};if(to!==(o.assignedTo||''))Object.assign(u,{assignedTo:to,assignedAt:now});
+    if(!o.name)u.name=w.name||'';if(!o.city)u.city=w.city||'';if(!o.amount&&w.amount)u.amount=+w.amount;
+    if(!ADV.includes(o.stage)){if(CLOSED.includes(o.stage))Object.assign(u,{stage:'New',attempts:0,product:PRODUCTS.includes(w.product)?w.product:(o.product||'Other')});else if(o.attempts)Object.assign(u,{nextFU:today(),fuTime:''})}
+    b.update(ref,u)}
+   b.update(S.db.doc('webleads/'+id),{status:'done',to,toName:mname(to),doneAt:now,d:FV.delete()});await b.commit();delete S.wlPick[id];
+   toast((o?'Already in CRM, updated and given to ':'Allotted to ')+mname(to)+' ✓')}
+  catch(e){toast('Not allotted: '+(e.message||e.code))}finally{btn.disabled=false}}
+// Clears financial details older than 15 days. Runs once per session when the Admin opens the CRM.
+async function wlSweep(){if(!isAdmin()||V.wlSwept||!S.loaded.leads||!S.loaded.wl)return;V.wlSwept=1;const FV=firebase.firestore.FieldValue,now=Date.now();
+  const J=[...S.wl.filter(w=>w.d&&wlExp(w.at)<=now).map(w=>['webleads/'+w.id,{d:FV.delete()}]),...S.leads.filter(l=>l.fin&&(+l.finExp||0)<=now&&!WL_KEEP.includes(l.stage)).map(l=>['leads/'+l.id,{fin:FV.delete(),finExp:FV.delete()}])];
+  try{for(let i=0;i<J.length;i+=400){const b=S.db.batch();J.slice(i,i+400).forEach(([p,u])=>b.update(S.db.doc(p),u));await b.commit()}}catch(e){V.wlSwept=0;console.warn('wlSweep',e)}}
+const wlBadge=()=>{const n=S.wl.filter(w=>w.status==='new').length,a=$('#wlnav');a.hidden=!isAdmin();$('#wlct').textContent=n?n+' new':''};
 
 /* ---------- follow-ups ---------- */
 V.followups={shell:()=>`<div class="vh"><div><h2>Follow-up</h2><div class="mut">Timely call-backs are what take a case to login</div></div>
@@ -599,6 +653,7 @@ function openLead(id){S.open=id;S.cf={};const l=S.leads.find(x=>x.id===id);if(!l
     <label class="f" style="grid-column:1/-1">Notes / reject reason<textarea id="lnt">${esc(l.notes)}</textarea></label>
    </div><div class="row" style="margin-top:10px"><button class="btn k" id="lsave">Save status</button>${ad?'<button class="btn s" id="ldel" style="margin-left:auto;color:var(--bad)">Delete lead</button>':''}</div></div>
 
+  ${wlCard(l)}
   <div style="margin-top:14px"><h3>Call history</h3><div class="hist" id="dh" style="margin-top:8px"></div></div>`;
   $('#dr').classList.add('open');
   $('#pn').querySelectorAll('[data-close]').forEach(b=>b.onclick=closeLead);
@@ -727,7 +782,7 @@ function waSync(){if(!isAdmin())return;const lb=Object.fromEntries(S.leads.map(l
     catch(_){}finally{waBusy.delete(w.id)}})}
 
 /* ---------- data ---------- */
-let renderT;const later=()=>{clearTimeout(renderT);renderT=setTimeout(()=>{renderWho();if(S.wa.length)waSync();render(false);if(S.open)drawHist()},60)};
+let renderT;const later=()=>{clearTimeout(renderT);renderT=setTimeout(()=>{renderWho();wlBadge();wlSweep();if(S.wa.length)waSync();render(false);if(S.open)drawHist()},60)};
 route();
 (()=>{
   const cfg=window.FIREBASE_CONFIG;
@@ -771,6 +826,7 @@ route();
       unsub.push(lq.onSnapshot(s=>{S.leads=s.docs.map(d=>({id:d.id,...d.data()}));S.loaded.leads=1;clearTimeout(timer);later()},err));
       const cq=isAdmin()?db.collection('calllog').where('date','>=',addDays(-40)):db.collection('calllog').where('agent','==',S.me).where('date','>=',addDays(-40));
       unsub.push(cq.onSnapshot(s=>{S.logs=s.docs.map(d=>({id:d.id,...d.data()}));S.loaded.logs=1;later()},()=>{}));
+      if(isAdmin())unsub.push(db.collection('webleads').orderBy('at','desc').limit(500).onSnapshot(s=>{S.wl=s.docs.map(d=>({id:d.id,...d.data()}));S.wlErr='';S.loaded.wl=1;later()},e=>{S.wlErr=e.code||e.message||'error';later()}));
       if(isAdmin())unsub.push(db.collection('waresp').where('at','>=',Date.now()-60*864e5).onSnapshot(s=>{S.wa=s.docs.map(d=>({id:d.id,...d.data()}));waSync();later()},()=>{}));
       }
       render(true)};
