@@ -73,6 +73,19 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     // ---- Attendance ----
     var showAttendance by mutableStateOf(false)
     var showProfile by mutableStateOf(false)
+    var showSlips by mutableStateOf(false)
+    var mySlips by mutableStateOf<List<Map<String, Any?>>?>(null)
+        private set
+    fun loadSlips() {
+        val u = uid ?: return
+        mySlips = null
+        viewModelScope.launch {
+            mySlips = try {
+                db.collection("salarySlips").whereEqualTo("uid", u).get().await().documents
+                    .mapNotNull { it.data }.sortedByDescending { (it["month"] as? String) ?: "" }
+            } catch (e: Exception) { message = "Salary slips not loaded: " + e.localizedMessage; emptyList() }
+        }
+    }
 
     // After a call ends, the telecaller may see that customer's full number (and WhatsApp) for 3 minutes.
     var revealLead by mutableStateOf<String?>(null)
@@ -143,7 +156,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         regs.forEach { it.remove() }
         regs.clear()
         teamRegs.forEach { it.remove() }; teamRegs.clear(); teamDay = ""
-        showTeam = false; showAdminWeb = false; showAttendance = false; showProfile = false; myAtt = null; myAttHistory = emptyList(); team = emptyList(); teamCalls = emptyMap(); leadCounts = emptyMap()
+        showTeam = false; showAdminWeb = false; showAttendance = false; showProfile = false; showSlips = false; mySlips = null; myAtt = null; myAttHistory = emptyList(); team = emptyList(); teamCalls = emptyMap(); leadCounts = emptyMap()
         profile = null; profileLoaded = false; leads = emptyList(); leadsLoaded = false; todayCalls = emptyList()
         if (u == null) return
         ownerVerified = false

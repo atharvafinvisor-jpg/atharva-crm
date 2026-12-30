@@ -120,6 +120,7 @@ fun AppRoot(vm: AppViewModel) {
                 vm.showAdminWeb && (vm.isAdmin || vm.isManager) -> AdminWebScreen(vm)
                 vm.showTeam && vm.isAdmin -> TeamScreen(vm)
                 vm.showAttendance -> AttendanceScreen(vm)
+                vm.showSlips -> SlipsScreen(vm)
                 vm.showProfile -> ProfileScreen(vm)
                 else -> HomeScreen(vm)
             }
@@ -525,6 +526,10 @@ private fun ProfileScreen(vm: AppViewModel) {
                 address, { address = it }, label = { Text("Home address") },
                 modifier = Modifier.fillMaxWidth(), minLines = 3
             )
+            OutlinedButton(
+                onClick = { vm.showSlips = true; vm.loadSlips() },
+                modifier = Modifier.fillMaxWidth().height(48.dp), shape = RoundedCornerShape(12.dp)
+            ) { Text("My salary slips", color = Ink, fontWeight = FontWeight.SemiBold) }
             CallingSettings()
             Button(
                 onClick = { vm.saveProfile(mobile, address, newPhoto) }, enabled = !vm.attBusy,
@@ -573,6 +578,82 @@ private fun CallingSettings() {
                 fontSize = 12.sp, color = Muted
             )
         }
+    }
+}
+
+private fun slipInr(v: Any?): String {
+    val n = when (v) { is Number -> v.toLong(); is String -> v.toDoubleOrNull()?.toLong() ?: 0L; else -> 0L }
+    val neg = n < 0; val s = kotlin.math.abs(n).toString()
+    val out = if (s.length <= 3) s else {
+        var h = s.dropLast(3); val g = mutableListOf<String>()
+        while (h.length > 2) { g.add(0, h.takeLast(2)); h = h.dropLast(2) }
+        if (h.isNotEmpty()) g.add(0, h); g.joinToString(",") + "," + s.takeLast(3)
+    }
+    return (if (neg) "-" else "") + "Rs " + out
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SlipsScreen(vm: AppViewModel) {
+    BackHandler { vm.showSlips = false }
+    Column(Modifier.fillMaxSize()) {
+        TopAppBar(
+            title = { Text("My salary slips", fontWeight = FontWeight.Bold) },
+            navigationIcon = { TextButton(onClick = { vm.showSlips = false }) { Text("←", color = Color.White, fontSize = 20.sp) } },
+            modifier = Modifier.background(HeaderBrush),
+            colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent, titleContentColor = Color.White)
+        )
+        val slips = vm.mySlips
+        when {
+            slips == null -> Loading("Loading salary slips…")
+            slips.isEmpty() -> Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
+                Text("No salary slip yet", color = Muted)
+            }
+            else -> LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                item { Spacer(Modifier.height(4.dp)) }
+                items(slips) { SlipCard(it) }
+                item { Spacer(Modifier.height(16.dp)) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SlipCard(m: Map<String, Any?>) {
+    fun t(k: String) = (m[k] ?: "").toString().let { if (it.endsWith(".0")) it.dropLast(2) else it }
+    Card(shape = RoundedCornerShape(12.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
+        Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text("ATHARVA FINVISOR", fontWeight = FontWeight.Bold, color = Purple, fontSize = 15.sp)
+            Text("Salary slip – " + t("monthLabel"), fontWeight = FontWeight.SemiBold, fontSize = 16.sp, color = Ink)
+            HorizontalDivider()
+            SlipRow("Employee", t("name")); SlipRow("Employee code", t("empCode"))
+            SlipRow("Designation", t("designation")); SlipRow("Location", t("location"))
+            if (t("doj").isNotEmpty()) SlipRow("Date of joining", t("doj"))
+            SlipRow("Fixed monthly commission", slipInr(m["salary"]))
+            SlipRow("Days in month", t("daysInMonth")); SlipRow("Present days", t("present"))
+            SlipRow("Leaves taken", t("leaves")); SlipRow("Leave without pay (LWP)", t("lwp"))
+            HorizontalDivider()
+            SlipRow("Gross earnings", slipInr(m["gross"]), true)
+            SlipRow("LWP deduction", slipInr(m["lwpDed"]))
+            if ((m["advRecovered"] as? Number)?.toLong() ?: 0L > 0L) SlipRow("Advance recovered", slipInr(m["advRecovered"]))
+            SlipRow("Total deductions", slipInr(m["totalDed"]), true)
+            HorizontalDivider()
+            Row(Modifier.fillMaxWidth().background(Color(0xFFE8F3EC), RoundedCornerShape(8.dp)).padding(10.dp)) {
+                Text("NET PAYABLE", fontWeight = FontWeight.Bold, color = Color(0xFF1B5E34), modifier = Modifier.weight(1f))
+                Text(slipInr(m["net"]), fontWeight = FontWeight.Bold, color = Color(0xFF1B5E34))
+            }
+            if (t("words").isNotEmpty()) Text("In words: " + t("words"), fontSize = 12.sp, color = Muted)
+            if (t("note").isNotEmpty()) Text(t("note"), fontSize = 12.sp, color = Ink)
+            Text("Computer-generated salary slip. For any query, contact the admin.", fontSize = 11.sp, color = Muted)
+        }
+    }
+}
+
+@Composable
+private fun SlipRow(label: String, value: String, bold: Boolean = false) {
+    Row(Modifier.fillMaxWidth()) {
+        Text(label, fontSize = 13.sp, color = Muted, modifier = Modifier.weight(1f))
+        Text(value.ifEmpty { "—" }, fontSize = 13.sp, color = Ink, fontWeight = if (bold) FontWeight.SemiBold else FontWeight.Normal)
     }
 }
 
