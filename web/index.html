@@ -171,7 +171,7 @@ const isMgr=()=>isAdmin()||isSub();
 // Everyone below a person through "Reports to" (RSM → ASM → Sales Manager → telecallers), at every level.
 const descOf=(id,all)=>{const out=[],seen=new Set([id]),q=[id];while(q.length){const x=q.shift();for(const m of all||[])if(m.tl===x&&!seen.has(m.id)){seen.add(m.id);out.push(m.id);q.push(m.id)}}return out};
 const teamIds=()=>{const all=S.allTeam||S.team;return[S.me,...descOf(S.me,all).filter(id=>all.find(m=>m.id===id)?.active!==false)]};
-const showMob=m=>isAdmin()?String(m||''):(String(m||'').slice(0,2)+'xxxxxx'+String(m||'').slice(-2));
+const showMob=m=>isAdmin()?String(m||''):isSub()?(m?'XXXXXX'+String(m).slice(-4):''):(String(m||'').slice(0,2)+'xxxxxx'+String(m||'').slice(-2));
 const approved=()=>S.owner||(meM()?.active!==false&&ALL_ROLES.includes(meM()?.role));
 const callers=()=>S.team.filter(m=>m.active!==false&&ALL_ROLES.includes(m.role));
 const opts=(arr,sel,blank)=>(blank!=null?`<option value="">${esc(blank)}</option>`:'')+arr.map(a=>{const[v,l]=Array.isArray(a)?a:[a,a];return`<option value="${esc(v)}"${v===sel?' selected':''}>${esc(l)}</option>`}).join('');
